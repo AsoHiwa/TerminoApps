@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Termino</string>
+    <string name="widget_description">GPA, next class and upcoming exam countdown</string>
+</resources>

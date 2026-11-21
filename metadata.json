@@ -1,0 +1,6 @@
+{
+  "name": "ترمینو",
+  "description": "ترمینو (Termino) – اپلیکیشن آفلاین مدیریت چارت درسی، برنامه کلاسی، امتحانات، شبیه‌ساز معدل و کارنامه دانشگاهی",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
