@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,24 +19,32 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.EventNote
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.EventNote
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.EventSeat
+import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.HourglassBottom
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PendingActions
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,17 +52,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.domain.calculator.UpcomingClassWidgetItem
+import com.example.domain.calculator.WidgetScheduleCalculator
 import com.example.domain.calendar.DigitFormatter
 import com.example.domain.calendar.JalaliCalendar
 import com.example.domain.calendar.JalaliDate
@@ -79,18 +98,37 @@ fun DashboardScreen(
     val usePersian = state.settings.usePersianDigits
     val profile = state.activeProfile
 
-    val heroGradient = if (isDark) {
-        listOf(Color(0xFF161A22), Color(0xFF1F1D14), Color(0xFF2B2108))
-    } else {
-        listOf(Color(0xFF073642), Color(0xFF0E5A6A), Color(0xFF167386))
+    val coursesById = remember(state.courses) { state.courses.associateBy { it.id } }
+    val upcomingClass = remember(state.schedules, coursesById, usePersian) {
+        WidgetScheduleCalculator.findNearestUpcomingClass(
+            schedules = state.schedules,
+            coursesById = coursesById,
+            usePersianDigits = usePersian
+        )
     }
+
+    val heroGradient = if (isDark) {
+        listOf(Color(0xFF0E131D), Color(0xFF181915), Color(0xFF281F09))
+    } else {
+        listOf(Color(0xFF06323D), Color(0xFF0E5A6A), Color(0xFF157689))
+    }
+    val heroGlowColor = if (isDark) Color(0x36F5B700) else Color(0x2E8BE9FD)
     val heroSubtitleColor = if (isDark) Color(0xFFB7C0CE) else Color(0xFFD2ECF1)
-    val heroGpaColor = if (isDark) MaterialTheme.colorScheme.primary else Color(0xFFFFFFFF)
+    val heroGpaColor = if (isDark) MaterialTheme.colorScheme.primary else Color.White
     val heroPillBg = if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color(0x29FFFFFF)
     val heroPillBorder = if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else Color(0x66FFFFFF)
-    val heroPillFg = if (isDark) MaterialTheme.colorScheme.primary else Color(0xFFFFFFFF)
-    val heroBadgeContainer = if (isDark) Color(0xFF0E1116) else Color(0xFF062C35)
-    val heroBadgeBorder = if (isDark) Color(0xFF2F3643) else Color(0xFF266F7D)
+    val heroPillFg = if (isDark) MaterialTheme.colorScheme.primary else Color.White
+
+    val animatedGpaFraction by animateFloatAsState(
+        targetValue = ((summary.cumulativeGpa ?: 0.0) / 20.0).toFloat().coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 800),
+        label = "hero_gpa_ring"
+    )
+    val animatedCurriculumFraction by animateFloatAsState(
+        targetValue = (summary.progressPercent / 100.0).toFloat().coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 750),
+        label = "curriculum_progress_ring"
+    )
 
     LazyColumn(
         modifier = Modifier
@@ -99,39 +137,80 @@ fun DashboardScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Profile Header & Hero GPA Card
+        // 1. Modern Termino Hero Academic Command Card
         item {
             Card(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(26.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                border = BorderStroke(
+                    width = 1.2.dp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.55f else 0.4f)
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Brush.linearGradient(heroGradient))
-                        .padding(20.dp)
+                        .drawBehind {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(heroGlowColor, Color.Transparent),
+                                    center = Offset(size.width * 0.15f, size.height * 0.25f),
+                                    radius = size.maxDimension * 0.55f
+                                ),
+                                radius = size.maxDimension * 0.55f,
+                                center = Offset(size.width * 0.15f, size.height * 0.25f)
+                            )
+                        }
+                        .padding(18.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // Top Profile Identity + Switcher Pill
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = profile.fullName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color(0xFFF5F7FA),
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "${profile.university} • ${profile.major}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = heroSubtitleColor
-                                )
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    color = heroPillBg,
+                                    border = BorderStroke(1.dp, heroPillBorder),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.size(42.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.School,
+                                            contentDescription = null,
+                                            tint = heroPillFg,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                Column {
+                                    Text(
+                                        text = profile.fullName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color(0xFFF8FAFC),
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${profile.university} • ${profile.major}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = heroSubtitleColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
+                            Spacer(Modifier.width(8.dp))
                             Surface(
                                 onClick = onOpenProfiles,
                                 color = heroPillBg,
@@ -140,7 +219,7 @@ fun DashboardScreen(
                                 modifier = Modifier.testTag("switch_profile_button")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -160,15 +239,16 @@ fun DashboardScreen(
                             }
                         }
 
+                        // Center GPA Showcase + Animated Radial Arc
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     text = "معدل کل دوره",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.labelLarge,
                                     color = heroSubtitleColor
                                 )
                                 Row(
@@ -182,8 +262,8 @@ fun DashboardScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Surface(
-                                        color = heroBadgeContainer,
-                                        border = BorderStroke(1.dp, heroBadgeBorder),
+                                        color = if (isDark) Color(0xFF0E1116) else Color(0xFF062C35),
+                                        border = BorderStroke(1.dp, heroPillBorder),
                                         shape = RoundedCornerShape(10.dp)
                                     ) {
                                         Box(modifier = Modifier.padding(2.dp)) {
@@ -193,31 +273,83 @@ fun DashboardScreen(
                                 }
                             }
 
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = "معدل ترم ${DigitFormatter.formatNumber(profile.currentTermNumber, usePersian)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = heroSubtitleColor
-                                )
-                                Text(
-                                    text = DigitFormatter.formatGpa(summary.currentTermStats.gpa, usePersian),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = Color(0xFFF5F7FA),
-                                    fontWeight = FontWeight.Bold
-                                )
-                                if (summary.currentTermStats.isProbation) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.error,
-                                        shape = RoundedCornerShape(8.dp)
-                                    ) {
-                                        Text(
-                                            text = "وضعیت ترم: مشروط",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onError,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                        )
-                                    }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.size(80.dp)
+                            ) {
+                                val trackColor = if (isDark) Color(0x2EFFFFFF) else Color(0x33FFFFFF)
+                                val arcColor = if (isDark) MaterialTheme.colorScheme.primary else Color.White
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val strokeW = 7.dp.toPx()
+                                    val pad = strokeW / 2f
+                                    val arcSize = Size(size.width - strokeW, size.height - strokeW)
+                                    drawArc(
+                                        color = trackColor,
+                                        startAngle = 0f,
+                                        sweepAngle = 360f,
+                                        useCenter = false,
+                                        topLeft = Offset(pad, pad),
+                                        size = arcSize,
+                                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                    )
+                                    drawArc(
+                                        color = arcColor,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * animatedGpaFraction,
+                                        useCenter = false,
+                                        topLeft = Offset(pad, pad),
+                                        size = arcSize,
+                                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                    )
                                 }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = "${DigitFormatter.formatNumber((animatedGpaFraction * 100).toInt(), usePersian)}٪",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "از ۲۰",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = heroSubtitleColor
+                                    )
+                                }
+                            }
+                        }
+
+                        // Frosted Bottom Strip: Term GPA / Passed Credits / Term Limit
+                        Surface(
+                            color = if (isDark) Color(0x52090C12) else Color(0x28042129),
+                            border = BorderStroke(1.dp, if (isDark) Color(0x33F5B700) else Color(0x40FFFFFF)),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                HeroStatStripCell(
+                                    label = "معدل ترم ${DigitFormatter.formatNumber(profile.currentTermNumber, usePersian)}",
+                                    value = DigitFormatter.formatGpa(summary.currentTermStats.gpa, usePersian),
+                                    highlight = summary.currentTermStats.isProbation,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                HeroStripDivider()
+                                HeroStatStripCell(
+                                    label = "واحد گذرانده",
+                                    value = "${DigitFormatter.formatNumber(summary.passedCredits, usePersian)} / ${DigitFormatter.formatNumber(summary.totalCurriculumCredits, usePersian)}",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                HeroStripDivider()
+                                HeroStatStripCell(
+                                    label = "واحد انتخابی ترم",
+                                    value = "${DigitFormatter.formatNumber(summary.currentTermSelectedCredits, usePersian)} / ${DigitFormatter.formatNumber(summary.maxAllowedCredits, usePersian)}",
+                                    highlight = summary.isOverCreditLimit,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
@@ -230,7 +362,8 @@ fun DashboardScreen(
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -248,7 +381,8 @@ fun DashboardScreen(
                                 Text(
                                     text = "تجاوز از سقف مجاز واحد: ${DigitFormatter.formatNumber(summary.currentTermSelectedCredits, usePersian)} از ${DigitFormatter.formatNumber(summary.maxAllowedCredits, usePersian)} واحد",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                             if (summary.currentTermStats.isProbation) {
@@ -264,155 +398,46 @@ fun DashboardScreen(
             }
         }
 
-        // 3. Progress Ring & 4 Credit KPIs
+        // 3. Ergonomic Quick Actions Dock
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("پیشرفت کل دوره", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "${DigitFormatter.formatNumber(summary.passedCredits, usePersian)} از ${DigitFormatter.formatNumber(summary.totalCurriculumCredits, usePersian)} واحد گذرانده شده",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = "واحد باقیمانده: ${DigitFormatter.formatNumber(summary.remainingCredits, usePersian)} واحد",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(74.dp)) {
-                            CircularProgressIndicator(
-                                progress = { (summary.progressPercent / 100.0).toFloat().coerceIn(0f, 1f) },
-                                strokeWidth = 7.dp,
-                                strokeCap = StrokeCap.Round,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            Text(
-                                text = "${DigitFormatter.formatGpa(summary.progressPercent, usePersian, 1)}٪",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    CreditDistributionBar(
-                        passed = summary.passedCredits,
-                        inProgress = summary.inProgressCredits,
-                        failed = summary.failedCredits,
-                        notTaken = summary.notTakenCredits,
-                        usePersianDigits = usePersian
-                    )
-                }
+                QuickActionTile(
+                    title = "کارنامه PDF",
+                    icon = Icons.Rounded.Assessment,
+                    onClick = onNavigateToTranscript,
+                    modifier = Modifier.weight(1f)
+                )
+                QuickActionTile(
+                    title = "شبیه‌ساز",
+                    icon = Icons.Rounded.AutoGraph,
+                    onClick = onNavigateToSimulator,
+                    modifier = Modifier.weight(1f)
+                )
+                QuickActionTile(
+                    title = "باقیمانده‌ها",
+                    icon = Icons.Rounded.PendingActions,
+                    onClick = onNavigateToRemaining,
+                    modifier = Modifier.weight(1f)
+                )
+                QuickActionTile(
+                    title = "تایمر مطالعه",
+                    icon = Icons.Rounded.Timer,
+                    onClick = onNavigateToStudyTimer,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
-        // 4. Current Term Snapshot + Best/Lowest Grades
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        "وضعیت ترم جاری (ترم ${DigitFormatter.formatNumber(profile.currentTermNumber, usePersian)})",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        MiniStatTile(
-                            label = "تعداد دروس",
-                            value = DigitFormatter.formatNumber(summary.currentTermCourseCount, usePersian),
-                            modifier = Modifier.weight(1f)
-                        )
-                        MiniStatTile(
-                            label = "واحد انتخابی",
-                            value = "${DigitFormatter.formatNumber(summary.currentTermSelectedCredits, usePersian)} / ${DigitFormatter.formatNumber(summary.maxAllowedCredits, usePersian)}",
-                            modifier = Modifier.weight(1f)
-                        )
-                        MiniStatTile(
-                            label = "بدون نمره",
-                            value = DigitFormatter.formatNumber(summary.ungradedCoursesCount, usePersian),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    val creditAllowanceText = if (summary.canExpandTo24Credits) {
-                        "مجاز تا ۲۴ واحد (معدل ترم قبل بالای ۱۷)"
-                    } else {
-                        "سقف مجاز واحد: ${DigitFormatter.formatNumber(summary.maxAllowedCredits, usePersian)} واحد"
-                    }
-                    Text(
-                        text = creditAllowanceText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (summary.isOverCreditLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
-                    )
-
-                    if (summary.highestGrade != null || summary.lowestGrade != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            summary.highestGrade?.let { (cName, g) ->
-                                Surface(
-                                    color = StatusPassedColor.copy(alpha = 0.12f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Text("بهترین نمره", style = MaterialTheme.typography.labelSmall, color = StatusPassedColor)
-                                        Text(cName, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                                        Text(
-                                            DigitFormatter.formatGpa(g, usePersian),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = StatusPassedColor,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                            summary.lowestGrade?.let { (cName, g) ->
-                                Surface(
-                                    color = gpaTierColor(g).copy(alpha = 0.12f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Text("کمترین نمره", style = MaterialTheme.typography.labelSmall, color = gpaTierColor(g))
-                                        Text(cName, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                                        Text(
-                                            DigitFormatter.formatGpa(g, usePersian),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = gpaTierColor(g),
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+        // 4. Upcoming Class Card (shown whenever schedules exist)
+        if (upcomingClass != null) {
+            item {
+                UpcomingClassDashboardCard(
+                    item = upcomingClass,
+                    isDark = isDark
+                )
             }
         }
 
@@ -433,11 +458,11 @@ fun DashboardScreen(
                     MaterialTheme.colorScheme.surface
                 )
                 isUrgent -> listOf(
-                    MaterialTheme.colorScheme.error.copy(alpha = if (isDark) 0.16f else 0.10f),
+                    MaterialTheme.colorScheme.error.copy(alpha = if (isDark) 0.18f else 0.10f),
                     MaterialTheme.colorScheme.surface
                 )
                 else -> listOf(
-                    MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.14f else 0.08f),
+                    MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.08f),
                     MaterialTheme.colorScheme.surface
                 )
             }
@@ -508,7 +533,7 @@ fun DashboardScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
                                                 Icon(
-                                                    imageVector = if (isUrgent) Icons.Rounded.NotificationsActive else Icons.Rounded.EventNote,
+                                                    imageVector = if (isUrgent) Icons.Rounded.NotificationsActive else Icons.AutoMirrored.Rounded.EventNote,
                                                     contentDescription = null,
                                                     tint = spotlightAccent,
                                                     modifier = Modifier.size(13.dp)
@@ -558,7 +583,6 @@ fun DashboardScreen(
                                     }
                                 }
 
-                                // Countdown Spotlight Tile
                                 Surface(
                                     color = if (isUrgent) {
                                         MaterialTheme.colorScheme.error
@@ -690,43 +714,266 @@ fun DashboardScreen(
             }
         }
 
-        // 6. Term GPA Trend Chart
+        // 6. Animated Curriculum Progress & Credit Distribution Card
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("نمودار روند معدل ترم‌ها", style = MaterialTheme.typography.titleMedium)
-                    TermGpaTrendChart(summary.allTermStats, usePersian)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("پیشرفت کل دوره", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                "${DigitFormatter.formatNumber(summary.passedCredits, usePersian)} از ${DigitFormatter.formatNumber(summary.totalCurriculumCredits, usePersian)} واحد گذرانده شده",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "باقیمانده: ${DigitFormatter.formatNumber(summary.remainingCredits, usePersian)} واحد",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(78.dp)) {
+                            val ringTrack = MaterialTheme.colorScheme.surfaceVariant
+                            val ringColor = MaterialTheme.colorScheme.primary
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val sw = 7.dp.toPx()
+                                val pad = sw / 2f
+                                val arcSz = Size(size.width - sw, size.height - sw)
+                                drawArc(
+                                    color = ringTrack,
+                                    startAngle = 0f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    topLeft = Offset(pad, pad),
+                                    size = arcSz,
+                                    style = Stroke(width = sw, cap = StrokeCap.Round)
+                                )
+                                drawArc(
+                                    color = ringColor,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f * animatedCurriculumFraction,
+                                    useCenter = false,
+                                    topLeft = Offset(pad, pad),
+                                    size = arcSz,
+                                    style = Stroke(width = sw, cap = StrokeCap.Round)
+                                )
+                            }
+                            Text(
+                                text = "${DigitFormatter.formatGpa(summary.progressPercent, usePersian, 1)}٪",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    CreditDistributionBar(
+                        passed = summary.passedCredits,
+                        inProgress = summary.inProgressCredits,
+                        failed = summary.failedCredits,
+                        notTaken = summary.notTakenCredits,
+                        usePersianDigits = usePersian
+                    )
                 }
             }
         }
 
-        // 7. Course Category Summary (عمومی، پایه، تخصصی، اختیاری)
+        // 7. Current Term Snapshot + Best/Lowest Grades
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "وضعیت ترم جاری (ترم ${DigitFormatter.formatNumber(profile.currentTermNumber, usePersian)})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Surface(
+                            color = (if (summary.isOverCreditLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary).copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = if (summary.canExpandTo24Credits) "مجاز تا ۲۴ واحد" else "سقف ${DigitFormatter.formatNumber(summary.maxAllowedCredits, usePersian)} واحد",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (summary.isOverCreditLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MiniStatTile(
+                            icon = Icons.Rounded.MenuBook,
+                            label = "تعداد دروس",
+                            value = DigitFormatter.formatNumber(summary.currentTermCourseCount, usePersian),
+                            modifier = Modifier.weight(1f)
+                        )
+                        MiniStatTile(
+                            icon = Icons.Rounded.FactCheck,
+                            label = "واحد انتخابی",
+                            value = "${DigitFormatter.formatNumber(summary.currentTermSelectedCredits, usePersian)} / ${DigitFormatter.formatNumber(summary.maxAllowedCredits, usePersian)}",
+                            modifier = Modifier.weight(1f)
+                        )
+                        MiniStatTile(
+                            icon = Icons.Rounded.HourglassBottom,
+                            label = "بدون نمره",
+                            value = DigitFormatter.formatNumber(summary.ungradedCoursesCount, usePersian),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    if (summary.highestGrade != null || summary.lowestGrade != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            summary.highestGrade?.let { (cName, g) ->
+                                Surface(
+                                    color = StatusPassedColor.copy(alpha = 0.12f),
+                                    border = BorderStroke(1.dp, StatusPassedColor.copy(alpha = 0.35f)),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = StatusPassedColor, modifier = Modifier.size(14.dp))
+                                            Text("بهترین نمره", style = MaterialTheme.typography.labelSmall, color = StatusPassedColor, fontWeight = FontWeight.Bold)
+                                        }
+                                        Text(cName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            DigitFormatter.formatGpa(g, usePersian),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = StatusPassedColor,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                            summary.lowestGrade?.let { (cName, g) ->
+                                val lowColor = gpaTierColor(g)
+                                Surface(
+                                    color = lowColor.copy(alpha = 0.12f),
+                                    border = BorderStroke(1.dp, lowColor.copy(alpha = 0.35f)),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("کمترین نمره", style = MaterialTheme.typography.labelSmall, color = lowColor, fontWeight = FontWeight.Bold)
+                                        Text(cName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            DigitFormatter.formatGpa(g, usePersian),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = lowColor,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 8. Upgraded Term GPA Trend Chart
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("خلاصه وضعیت بر اساس نوع درس", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text("نمودار روند معدل ترم‌ها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            text = "مقیاس ۱۰ تا ۲۰",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TermGpaTrendChart(summary.allTermStats, usePersian)
+                }
+            }
+        }
+
+        // 9. Animated Course Category Summary
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Text("خلاصه وضعیت بر اساس نوع درس", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     summary.categoryProgress.forEach { cat ->
-                        val ratio = if (cat.totalCredits > 0) {
-                            cat.passedCredits.toFloat() / cat.totalCredits.toFloat()
+                        val targetRatio = if (cat.totalCredits > 0) {
+                            (cat.passedCredits.toFloat() / cat.totalCredits.toFloat()).coerceIn(0f, 1f)
                         } else 0f
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val animatedRatio by animateFloatAsState(
+                            targetValue = targetRatio,
+                            animationSpec = tween(durationMillis = 650),
+                            label = "cat_progress_${cat.type.name}"
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(cat.type.titleFa, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                 Text(
@@ -736,10 +983,10 @@ fun DashboardScreen(
                                 )
                             }
                             LinearProgressIndicator(
-                                progress = { ratio.coerceIn(0f, 1f) },
+                                progress = { animatedRatio },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(7.dp)
+                                    .height(8.dp)
                                     .clip(RoundedCornerShape(4.dp)),
                                 color = StatusPassedColor,
                                 trackColor = MaterialTheme.colorScheme.surfaceVariant
@@ -750,11 +997,12 @@ fun DashboardScreen(
             }
         }
 
-        // 8. GPA Goal Calculator Summary
+        // 10. GPA Goal Calculator Summary
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onNavigateToSimulator() }
@@ -768,73 +1016,338 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("ماشین‌حساب هدف معدل", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "جزئیات و شبیه‌ساز ←",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    summary.goalResults.forEach { goal ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(goal.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    goal.status.titleFa,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = when (goal.status) {
-                                        GoalStatus.REACHED -> StatusPassedColor
-                                        GoalStatus.POSSIBLE -> MaterialTheme.colorScheme.primary
-                                        GoalStatus.IMPOSSIBLE -> MaterialTheme.colorScheme.error
-                                    }
-                                )
-                            }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.TrackChanges,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text("ماشین‌حساب هدف معدل", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = goal.requiredAverageGrade?.let {
-                                    "میانگین لازم: ${DigitFormatter.formatGpa(it, usePersian)}"
-                                } ?: "—",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
+                                "جزئیات و شبیه‌ساز",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
+                    summary.goalResults.forEach { goal ->
+                        val statusColor = when (goal.status) {
+                            GoalStatus.REACHED -> StatusPassedColor
+                            GoalStatus.POSSIBLE -> MaterialTheme.colorScheme.primary
+                            GoalStatus.IMPOSSIBLE -> MaterialTheme.colorScheme.error
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(goal.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        goal.status.titleFa,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = statusColor,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Surface(
+                                    color = statusColor.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = goal.requiredAverageGrade?.let {
+                                            "لازم: ${DigitFormatter.formatGpa(it, usePersian)}"
+                                        } ?: "—",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = statusColor,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-            }
-        }
-
-        // 9. Quick Shortcuts to Secondary Pages
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                QuickShortcutCard("کارنامه PDF", Icons.Rounded.Assessment, onNavigateToTranscript, Modifier.weight(1f))
-                QuickShortcutCard("شبیه‌ساز معدل", Icons.Rounded.AutoGraph, onNavigateToSimulator, Modifier.weight(1f))
-                QuickShortcutCard("باقیمانده‌ها", Icons.Rounded.PendingActions, onNavigateToRemaining, Modifier.weight(1f))
-                QuickShortcutCard("تایمر مطالعه", Icons.Rounded.Timer, onNavigateToStudyTimer, Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun MiniStatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        shape = RoundedCornerShape(14.dp),
+private fun HeroStatStripCell(
+    label: String,
+    value: String,
+    highlight: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFFB7C4D4),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (highlight) Color(0xFFFF8F8F) else Color(0xFFF8FAFC),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun HeroStripDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(28.dp)
+            .background(Color(0x30FFFFFF))
+    )
+}
+
+@Composable
+private fun QuickActionTile(
+    title: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(18.dp),
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(2.dp))
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Surface(
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
+                shape = CircleShape,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun UpcomingClassDashboardCard(
+    item: UpcomingClassWidgetItem,
+    isDark: Boolean
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val gradient = listOf(
+        accent.copy(alpha = if (isDark) 0.13f else 0.07f),
+        MaterialTheme.colorScheme.surface
+    )
+    val dayChip = when {
+        item.isToday -> "امروز • ${item.dayName}"
+        item.isTomorrow -> "فردا • ${item.dayName}"
+        else -> item.dayName
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.42f)),
+        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("upcoming_class_card")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.horizontalGradient(gradient))
+                .padding(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            color = accent.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.School,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "کلاس پیش‌رو",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = accent,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = dayChip,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    Surface(
+                        color = accent,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = "شروع ${item.startTimeText}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = item.courseName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            ExamMetaInline(
+                                icon = Icons.Rounded.Schedule,
+                                text = item.timeRangeText
+                            )
+                            if (item.location.isNotBlank()) {
+                                ExamMetaInline(
+                                    icon = Icons.Rounded.LocationOn,
+                                    text = item.location
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        color = StatusPassedColor.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = item.remainingText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = StatusPassedColor,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniStatTile(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
         }
     }
 }
@@ -857,32 +1370,5 @@ private fun ExamMetaInline(icon: ImageVector, text: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
-    }
-}
-
-@Composable
-private fun QuickShortcutCard(
-    title: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-            Text(title, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        }
     }
 }

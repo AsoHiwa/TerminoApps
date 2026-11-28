@@ -22,6 +22,7 @@ import com.example.domain.model.TermInfo
 import com.example.domain.model.ThemeMode
 import com.example.domain.repository.AcademicDataRepository
 import com.example.domain.repository.PreferencesRepository
+import com.example.widget.WidgetRefreshManager
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -34,7 +35,8 @@ import javax.inject.Singleton
 class AcademicRepository @Inject constructor(
     private val dao: AcademicDao,
     private val settingsDataStore: SettingsDataStore,
-    private val alarmScheduler: AlarmScheduler
+    private val alarmScheduler: AlarmScheduler,
+    private val widgetRefreshManager: WidgetRefreshManager
 ) : AcademicDataRepository, PreferencesRepository {
     private val initMutex = Mutex()
 
@@ -79,6 +81,7 @@ class AcademicRepository @Inject constructor(
         val profileId = createSeededProfileInternal(SeedData.defaultProfile().toDomain())
         settingsDataStore.setActiveProfileId(profileId)
         alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
         return@withLock profileId
     }
 
@@ -92,6 +95,7 @@ class AcademicRepository @Inject constructor(
         }
         settingsDataStore.setActiveProfileId(profileId)
         alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
         return profileId
     }
 
@@ -109,10 +113,12 @@ class AcademicRepository @Inject constructor(
     override suspend fun switchProfile(profileId: Long) {
         settingsDataStore.setActiveProfileId(profileId)
         alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
     }
 
     override suspend fun updateProfile(profile: StudentProfile) {
         dao.updateProfile(profile.toEntity())
+        widgetRefreshManager.refreshAllWidgets()
     }
 
     override suspend fun deleteProfile(profile: StudentProfile) {
@@ -124,6 +130,7 @@ class AcademicRepository @Inject constructor(
             settingsDataStore.setActiveProfileId(remaining.first().id)
         }
         alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
     }
 
     override suspend fun saveCourse(course: Course): Long {
@@ -133,6 +140,7 @@ class AcademicRepository @Inject constructor(
             dao.updateCourse(course.toEntity())
             course.id
         }
+        widgetRefreshManager.refreshAllWidgets()
         return id
     }
 
@@ -172,6 +180,7 @@ class AcademicRepository @Inject constructor(
                 attemptCount = newAttemptCount
             ).toEntity()
         )
+        widgetRefreshManager.refreshAllWidgets()
     }
 
     override suspend fun updateCourseStatus(courseId: Long, status: CourseStatus) {
@@ -192,11 +201,13 @@ class AcademicRepository @Inject constructor(
                 attemptCount = attempts
             )
         )
+        widgetRefreshManager.refreshAllWidgets()
     }
 
     override suspend fun moveCourseToTerm(courseId: Long, termNumber: Int) {
         val entity = dao.getCourseById(courseId) ?: return
         dao.updateCourse(entity.copy(actualTerm = termNumber.coerceIn(1, 4)))
+        widgetRefreshManager.refreshAllWidgets()
     }
 
     override suspend fun deleteCourse(course: Course) {
@@ -207,6 +218,7 @@ class AcademicRepository @Inject constructor(
             .filter { it.courseId == course.id }
             .forEach { alarmScheduler.cancelClassReminder(it.id) }
         dao.deleteCourse(course.toEntity())
+        widgetRefreshManager.refreshAllWidgets()
     }
 
     override suspend fun saveSchedule(schedule: ClassSchedule): Long {
@@ -217,12 +229,15 @@ class AcademicRepository @Inject constructor(
             schedule.id
         }
         alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
         return id
     }
 
     override suspend fun deleteSchedule(schedule: ClassSchedule) {
         alarmScheduler.cancelClassReminder(schedule.id)
         dao.deleteSchedule(schedule.toEntity())
+        alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
     }
 
     override suspend fun saveExam(exam: ExamInfo): Long {
@@ -234,12 +249,15 @@ class AcademicRepository @Inject constructor(
             exam.id
         }
         alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
         return id
     }
 
     override suspend fun deleteExam(exam: ExamInfo) {
         alarmScheduler.cancelExamReminders(exam.id)
         dao.deleteExam(exam.toEntity())
+        alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
     }
 
     override suspend fun addStudySession(session: StudySession) {
@@ -249,7 +267,10 @@ class AcademicRepository @Inject constructor(
     // Settings updates
     override suspend fun setThemeMode(mode: ThemeMode) = settingsDataStore.setThemeMode(mode)
     override suspend fun setSelectedFont(font: AppFont) = settingsDataStore.setSelectedFont(font)
-    override suspend fun setUsePersianDigits(usePersian: Boolean) = settingsDataStore.setUsePersianDigits(usePersian)
+    override suspend fun setUsePersianDigits(usePersian: Boolean) {
+        settingsDataStore.setUsePersianDigits(usePersian)
+        widgetRefreshManager.refreshAllWidgets()
+    }
     override suspend fun setFontScale(scale: Float) = settingsDataStore.setFontScale(scale)
     override suspend fun setOnboardingCompleted(completed: Boolean) = settingsDataStore.setOnboardingCompleted(completed)
     override suspend fun setAppLockPin(pin: String?) = settingsDataStore.setAppLockPin(pin)

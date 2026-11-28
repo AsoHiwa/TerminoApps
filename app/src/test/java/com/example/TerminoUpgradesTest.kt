@@ -252,7 +252,7 @@ class TerminoUpgradesTest {
     fun `schedule and exam image exporter generates valid PNG outputs`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val exporter = ScheduleImageExporter(context)
-        val profile = StudentProfile(firstName = "ناصر", lastName = "راستین")
+        val profile = StudentProfile(firstName = "سارا", lastName = "محمدی")
         val course1 = Course(
             id = 1L,
             name = "مهندسی نرم‌افزار",
@@ -361,5 +361,65 @@ class TerminoUpgradesTest {
         assertEquals(0x50.toByte(), examPng[1])
         assertEquals(0x4E.toByte(), examPng[2])
         assertEquals(0x47.toByte(), examPng[3])
+    }
+
+    @Test
+    fun `widget calculator computes next class countdown and respects 1 vs 2 exam limit`() {
+        val c1 = Course(id = 1L, name = "الگوریتم", type = CourseType.SPECIALIZED, credits = 3, recommendedTerm = 1, actualTerm = 1, status = CourseStatus.IN_PROGRESS)
+        val c2 = Course(id = 2L, name = "شبکه", type = CourseType.SPECIALIZED, credits = 3, recommendedTerm = 1, actualTerm = 1, status = CourseStatus.IN_PROGRESS)
+        val courseMap = mapOf(1L to c1, 2L to c2)
+
+        // Saturday = iranian day index 0 (2026-03-28 is a Saturday)
+        val saturdayDate = java.time.LocalDate.of(2026, 3, 28)
+        val schedLaterToday = ClassSchedule(id = 10L, courseId = 1L, dayOfWeek = 0, startMinutes = 9 * 60, endMinutes = 11 * 60, location = "کلاس ۱۰۱")
+        val schedTomorrow = ClassSchedule(id = 11L, courseId = 2L, dayOfWeek = 1, startMinutes = 10 * 60, endMinutes = 12 * 60, location = "کلاس ۲۰۲")
+
+        val nextRes = com.example.domain.calculator.WidgetScheduleCalculator.findNearestUpcomingClass(
+            schedules = listOf(schedTomorrow, schedLaterToday),
+            coursesById = courseMap,
+            today = saturdayDate,
+            nowTime = java.time.LocalTime.of(7, 15),
+            usePersianDigits = true
+        )
+        assertTrue(nextRes != null)
+        assertEquals("الگوریتم", nextRes!!.courseName)
+        assertEquals("۰۹:۰۰", nextRes.startTimeText)
+        assertTrue(nextRes.remainingText.contains("۱ ساعت و ۴۵ دقیقه"))
+
+        // Exam widget 1 vs 2 items
+        val e1Date = com.example.domain.calendar.JalaliCalendar.toJalali(saturdayDate.plusDays(1))
+        val e2Date = com.example.domain.calendar.JalaliCalendar.toJalali(saturdayDate.plusDays(4))
+        val exams = listOf(
+            ExamInfo(id = 1L, courseId = 1L, jalaliYear = e1Date.year, jalaliMonth = e1Date.month, jalaliDay = e1Date.day, gregorianEpochDay = saturdayDate.plusDays(1).toEpochDay(), timeMinutes = 9 * 60),
+            ExamInfo(id = 2L, courseId = 2L, jalaliYear = e2Date.year, jalaliMonth = e2Date.month, jalaliDay = e2Date.day, gregorianEpochDay = saturdayDate.plusDays(4).toEpochDay(), timeMinutes = 14 * 60)
+        )
+        val singleExam = com.example.domain.calculator.WidgetScheduleCalculator.findUpcomingExams(exams, courseMap, saturdayDate, 1, true)
+        val doubleExam = com.example.domain.calculator.WidgetScheduleCalculator.findUpcomingExams(exams, courseMap, saturdayDate, 2, true)
+        assertEquals(1, singleExam.size)
+        assertEquals(2, doubleExam.size)
+        assertEquals("فردا", singleExam.first().countdownBadge)
+    }
+
+    @Test
+    fun `exam widget config screen switches between single and double exam mode`() {
+        var currentSelection = 1
+        var savedTriggered = false
+        composeRule.setContent {
+            ChartTahsiliTheme {
+                com.example.widget.ExamWidgetConfigureScreen(
+                    selectedCount = currentSelection,
+                    isSaving = false,
+                    onSelectCount = { currentSelection = it },
+                    onCancel = {},
+                    onConfirm = { savedTriggered = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("widget_option_1_exam").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("widget_option_2_exams").performScrollTo().performClick()
+        assertEquals(2, currentSelection)
+        composeRule.onNodeWithTag("widget_config_save_button").performScrollTo().performClick()
+        assertTrue(savedTriggered)
     }
 }

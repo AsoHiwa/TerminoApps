@@ -691,7 +691,9 @@ fun TermGpaTrendChart(
     val isDark = LocalIsDarkTheme.current
     val lineColor = MaterialTheme.colorScheme.primary
     val inProgressChartColor = if (isDark) StatusInProgressColor else StatusInProgressLight
-    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+    val errorGridColor = MaterialTheme.colorScheme.error.copy(alpha = 0.28f)
+    val surfaceBg = MaterialTheme.colorScheme.surface
     val pointColors = termStats.map { stats ->
         when {
             stats.gpa == null -> StatusNotTakenColor
@@ -701,76 +703,158 @@ fun TermGpaTrendChart(
         }
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(150.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            val w = size.width
-            val h = size.height
-            val levels = listOf(20f, 17f, 15f, 12f, 10f)
-            levels.forEach { lvl ->
-                val y = h - ((lvl / 20f) * h)
-                drawLine(
-                    color = gridColor,
-                    start = Offset(0f, y),
-                    end = Offset(w, y),
-                    strokeWidth = 1.5f
-                )
-            }
+    val recordedCount = termStats.count { it.gpa != null }
+    val animProgress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (recordedCount > 0) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 700),
+        label = "gpa_trend_reveal"
+    )
 
-            val pts = termStats.mapIndexedNotNull { idx, stats ->
-                val gpa = stats.gpa ?: return@mapIndexedNotNull null
-                val x = if (termStats.size <= 1) w / 2f else (idx.toFloat() / (termStats.size - 1)) * w
-                val y = h - ((gpa.toFloat().coerceIn(0f, 20f) / 20f) * h)
-                Triple(idx, Offset(x, y), gpa)
-            }
-
-            if (pts.size >= 2) {
-                val path = Path().apply {
-                    moveTo(pts.first().second.x, pts.first().second.y)
-                    for (i in 1 until pts.size) {
-                        lineTo(pts[i].second.x, pts[i].second.y)
-                    }
-                }
-                drawPath(
-                    path = path,
-                    color = lineColor,
-                    style = Stroke(width = 5f, cap = StrokeCap.Round)
-                )
-            }
-
-            termStats.forEachIndexed { idx, stats ->
-                val x = if (termStats.size <= 1) w / 2f else (idx.toFloat() / (termStats.size - 1)) * w
-                if (stats.gpa != null) {
-                    val y = h - ((stats.gpa.toFloat().coerceIn(0f, 20f) / 20f) * h)
-                    drawCircle(color = Color.White, radius = 9f, center = Offset(x, y))
-                    drawCircle(color = pointColors[idx], radius = 6.5f, center = Offset(x, y))
-                } else {
-                    drawCircle(color = gridColor, radius = 5f, center = Offset(x, h - 10f))
-                }
-            }
-        }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+                .height(164.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            termStats.forEach { stats ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Left Y-axis threshold labels
+            Column(
+                modifier = Modifier
+                    .padding(end = 6.dp, top = 4.dp, bottom = 4.dp)
+                    .height(152.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End
+            ) {
+                listOf(20, 17, 15, 12).forEach { lvl ->
                     Text(
-                        text = "ترم ${DigitFormatter.formatNumber(stats.termNumber, usePersianDigits)}",
+                        text = DigitFormatter.formatNumber(lvl, usePersianDigits),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                     )
-                    Text(
-                        text = DigitFormatter.formatGpa(stats.gpa, usePersianDigits),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
+                }
+            }
+
+            Canvas(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(152.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+            ) {
+                val w = size.width
+                val h = size.height
+                val minScale = 10f
+                val maxScale = 20f
+                fun yFor(gpa: Float): Float {
+                    val norm = ((gpa.coerceIn(minScale, maxScale) - minScale) / (maxScale - minScale))
+                    return h - (norm * h)
+                }
+
+                val levels = listOf(20f, 17f, 15f, 12f, 10f)
+                levels.forEach { lvl ->
+                    val y = yFor(lvl)
+                    drawLine(
+                        color = if (lvl == 12f) errorGridColor else gridColor,
+                        start = Offset(0f, y),
+                        end = Offset(w, y),
+                        strokeWidth = if (lvl == 12f) 1.8f else 1.2f
                     )
+                }
+
+                val pts = termStats.mapIndexedNotNull { idx, stats ->
+                    val gpa = stats.gpa ?: return@mapIndexedNotNull null
+                    val x = if (termStats.size <= 1) w / 2f else (idx.toFloat() / (termStats.size - 1)) * w
+                    val targetY = yFor(gpa.toFloat())
+                    val animatedY = h - ((h - targetY) * animProgress)
+                    Triple(idx, Offset(x, animatedY), gpa)
+                }
+
+                if (pts.size >= 2) {
+                    val smoothPath = Path().apply {
+                        moveTo(pts.first().second.x, pts.first().second.y)
+                        for (i in 1 until pts.size) {
+                            val prev = pts[i - 1].second
+                            val curr = pts[i].second
+                            val midX = (prev.x + curr.x) / 2f
+                            cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
+                        }
+                    }
+
+                    val fillPath = Path().apply {
+                        addPath(smoothPath)
+                        lineTo(pts.last().second.x, h)
+                        lineTo(pts.first().second.x, h)
+                        close()
+                    }
+                    drawPath(
+                        path = fillPath,
+                        brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                            colors = listOf(
+                                lineColor.copy(alpha = if (isDark) 0.28f else 0.20f),
+                                lineColor.copy(alpha = 0.01f)
+                            )
+                        )
+                    )
+
+                    drawPath(
+                        path = smoothPath,
+                        color = lineColor.copy(alpha = 0.22f),
+                        style = Stroke(width = 11f, cap = StrokeCap.Round)
+                    )
+                    drawPath(
+                        path = smoothPath,
+                        color = lineColor,
+                        style = Stroke(width = 5f, cap = StrokeCap.Round)
+                    )
+                }
+
+                termStats.forEachIndexed { idx, stats ->
+                    val x = if (termStats.size <= 1) w / 2f else (idx.toFloat() / (termStats.size - 1)) * w
+                    if (stats.gpa != null) {
+                        val targetY = yFor(stats.gpa.toFloat())
+                        val y = h - ((h - targetY) * animProgress)
+                        drawCircle(color = pointColors[idx].copy(alpha = 0.24f), radius = 13f, center = Offset(x, y))
+                        drawCircle(color = surfaceBg, radius = 8.5f, center = Offset(x, y))
+                        drawCircle(color = pointColors[idx], radius = 6f, center = Offset(x, y))
+                    } else {
+                        drawCircle(color = gridColor, radius = 4.5f, center = Offset(x, h - 6f))
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            termStats.forEachIndexed { idx, stats ->
+                val badgeColor = pointColors[idx]
+                Surface(
+                    color = if (stats.gpa != null) {
+                        badgeColor.copy(alpha = 0.10f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "ترم ${DigitFormatter.formatNumber(stats.termNumber, usePersianDigits)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = DigitFormatter.formatGpa(stats.gpa, usePersianDigits),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (stats.gpa != null) badgeColor else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

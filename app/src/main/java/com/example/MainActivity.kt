@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.example.ui.navigation.ChartAppShell
 import com.example.ui.viewmodel.MainViewModel
+import com.example.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -28,6 +29,11 @@ class MainActivity : FragmentActivity() {
                 }
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        WidgetUpdater.triggerAsync(this)
     }
 
     private fun authenticateWithBiometric(onSuccess: () -> Unit) {

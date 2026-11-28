@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Verified
@@ -150,7 +147,7 @@ fun AboutScreen(
             }
         }
 
-        // Creator Details & Branded Social Cards
+        // Creator Details & Telegram Link
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -201,7 +198,7 @@ fun AboutScreen(
                                 )
                             }
                             Text(
-                                text = "ناصر راستین",
+                                text = "Aso Hiwa",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -217,7 +214,7 @@ fun AboutScreen(
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = "دانشجوی مهندسی حرفه‌ای نرم‌افزار",
+                                    text = "توسعه‌دهنده و طراح اپلیکیشن ترمینو",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -228,7 +225,7 @@ fun AboutScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Text(
-                        text = "ارتباط مستقیم و شبکه‌های اجتماعی",
+                        text = "ارتباط مستقیم",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
@@ -238,72 +235,18 @@ fun AboutScreen(
                     SocialBrandLinkCard(
                         iconRes = R.drawable.ic_telegram_brand,
                         platformTitle = "تلگرام • Telegram",
-                        handle = "@Nasser_Rastin",
-                        subtitle = "پیام مستقیم در تلگرام",
+                        handle = "@Aso_Hiwa_Ch",
+                        subtitle = "کانال و ارتباط مستقیم در تلگرام",
                         accentColor = Color(0xFF2AABEE),
                         testTag = "about_telegram_button",
                         contentDescription = "آیکون رسمی تلگرام",
                         onClick = {
                             openExternalUrl(
-                                "https://t.me/Nasser_Rastin",
+                                "https://t.me/Aso_Hiwa_Ch",
                                 "برنامه یا مرورگری برای باز کردن لینک تلگرام یافت نشد"
                             )
                         }
                     )
-
-                    // Instagram Official Brand Card
-                    SocialBrandLinkCard(
-                        iconRes = R.drawable.ic_instagram_brand,
-                        platformTitle = "اینستاگرام • Instagram",
-                        handle = "Rastin_Nasser",
-                        subtitle = "مشاهده صفحه در اینستاگرام",
-                        accentColor = Color(0xFFDD2A7B),
-                        testTag = "about_instagram_button",
-                        contentDescription = "آیکون رسمی اینستاگرام",
-                        onClick = {
-                            openExternalUrl(
-                                "https://instagram.com/Rastin_Nasser",
-                                "برنامه یا مرورگری برای باز کردن لینک اینستاگرام یافت نشد"
-                            )
-                        }
-                    )
-                }
-            }
-        }
-
-        // Technical Stack Note
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Code,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Column {
-                        Text(
-                            text = "ساخته شده با فناوری‌های مدرن اندروید",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Kotlin • Jetpack Compose • Material 3 • Room • Hilt • DataStore (۱۰۰٪ آفلاین)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
         }

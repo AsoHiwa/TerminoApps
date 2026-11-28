@@ -152,7 +152,7 @@ fun ToolsHubScreen(
         item {
             ToolHubTile(
                 title = "درباره ترمینو و سازنده",
-                subtitle = "معرفی سازنده (ناصر راستین) و لینک‌های ارتباطی",
+                subtitle = "معرفی سازنده (Aso Hiwa) و لینک ارتباطی",
                 icon = Icons.Rounded.Info,
                 onClick = onOpenAbout
             )

@@ -80,6 +80,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
 class BootRescheduleReceiver : BroadcastReceiver() {
 
     @Inject lateinit var alarmScheduler: AlarmScheduler
+    @Inject lateinit var widgetRefreshManager: com.example.widget.WidgetRefreshManager
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
@@ -91,6 +92,7 @@ class BootRescheduleReceiver : BroadcastReceiver() {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     alarmScheduler.rescheduleAllReminders()
+                    widgetRefreshManager.refreshAllWidgets()
                 } finally {
                     pendingResult.finish()
                 }

@@ -1,4 +1,7 @@
 <resources>
     <string name="app_name">ترمینو</string>
-    <string name="widget_description">نمایش معدل کل، کلاس بعدی و امتحان بعدی</string>
+    <string name="widget_exam_name">شمارش معکوس امتحانات</string>
+    <string name="widget_exam_description">نمایش شمارش معکوس امتحان بعدی یا دو امتحان آینده با تنظیمات دلخواه</string>
+    <string name="widget_class_name">کلاس پیش‌رو</string>
+    <string name="widget_class_description">نمایش نزدیک‌ترین کلاس آینده، ساعت شروع و زمان باقی‌مانده</string>
 </resources>

@@ -53,6 +53,7 @@ import com.example.domain.model.RepeatCoursePolicy
 import com.example.domain.model.StudentProfile
 import com.example.domain.model.TermInfo
 import com.example.domain.model.WeekParity
+import com.example.widget.WidgetRefreshManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -76,7 +77,8 @@ class BackupExportManager @Inject constructor(
     private val settingsDataStore: SettingsDataStore,
     private val alarmScheduler: AlarmScheduler,
     private val documentOcrExtractor: DocumentOcrExtractor,
-    private val scheduleImageExporter: ScheduleImageExporter
+    private val scheduleImageExporter: ScheduleImageExporter,
+    private val widgetRefreshManager: WidgetRefreshManager
 ) {
     private val json = Json {
         prettyPrint = true
@@ -270,6 +272,7 @@ class BackupExportManager @Inject constructor(
         }
         settingsDataStore.setActiveProfileId(firstProfileId)
         alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
         payload.profiles.size
     }
 
@@ -409,6 +412,7 @@ class BackupExportManager @Inject constructor(
                 inserted++
             }
         }
+        widgetRefreshManager.refreshAllWidgets()
         inserted to updated
     }
 

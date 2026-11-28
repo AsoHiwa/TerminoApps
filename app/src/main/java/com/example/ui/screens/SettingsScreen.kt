@@ -703,7 +703,7 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "ساخته‌شده توسط ناصر راستین • مشاهده جزئیات و شبکه‌های اجتماعی",
+                                    text = "ساخته‌شده توسط Aso Hiwa • مشاهده جزئیات و ارتباط",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

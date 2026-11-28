@@ -58,15 +58,38 @@
         </receiver>
 
         <receiver
-            android:name=".widget.AcademicChartWidgetReceiver"
-            android:exported="true">
+            android:name=".widget.ExamCountdownWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_exam_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/chart_widget_info" />
+                android:resource="@xml/exam_countdown_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".widget.UpcomingClassWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_class_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/upcoming_class_widget_info" />
+        </receiver>
+
+        <activity
+            android:name=".widget.ExamWidgetConfigureActivity"
+            android:exported="true"
+            android:label="@string/widget_exam_name"
+            android:theme="@style/Theme.MyApplication">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

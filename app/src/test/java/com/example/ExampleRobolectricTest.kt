@@ -171,20 +171,20 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `about screen renders creator info with Telegram and Instagram brand cards`() {
+    fun `about screen renders creator info with Telegram only and omits Instagram and tech stack`() {
         composeRule.setContent {
             ChartTahsiliTheme {
                 AboutScreen(onShowMessage = { _, _ -> })
             }
         }
 
-        composeRule.onNodeWithText("ناصر راستین").assertIsDisplayed()
+        composeRule.onNodeWithText("Aso Hiwa").assertIsDisplayed()
         composeRule.onNodeWithTag("about_screen_list")
             .performScrollToNode(hasTestTag("about_telegram_button"))
         composeRule.onNodeWithTag("about_telegram_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("about_screen_list")
-            .performScrollToNode(hasTestTag("about_instagram_button"))
-        composeRule.onNodeWithTag("about_instagram_button").assertIsDisplayed()
+        composeRule.onNodeWithText("@Aso_Hiwa_Ch").assertIsDisplayed()
+        composeRule.onNodeWithTag("about_instagram_button").assertDoesNotExist()
+        composeRule.onNodeWithText("ساخته شده با فناوری‌های مدرن اندروید").assertDoesNotExist()
     }
 
     @Test
