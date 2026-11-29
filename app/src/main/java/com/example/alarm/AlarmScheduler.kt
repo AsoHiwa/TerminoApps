@@ -28,7 +28,7 @@ import javax.inject.Singleton
 
 @Singleton
 class AlarmScheduler @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val dao: AcademicDao,
     private val settingsDataStore: SettingsDataStore
 ) {

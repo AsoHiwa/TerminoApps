@@ -37,7 +37,7 @@ import kotlin.math.min
  */
 @Singleton
 class DocumentOcrExtractor @Inject constructor(
-    @ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context
 ) {
     @Volatile
     private var pdfBoxInitialized = false

@@ -14,9 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.AlertDialog
@@ -104,7 +104,7 @@ private val topLevelDestinations = listOf(
     TopLevelDestination(DashboardRoute, "داشبورد", Icons.Rounded.Dashboard, "nav_dashboard"),
     TopLevelDestination(CurriculumRoute, "چارت درسی", Icons.Rounded.School, "nav_curriculum"),
     TopLevelDestination(ScheduleRoute, "برنامه", Icons.Rounded.CalendarMonth, "nav_schedule"),
-    TopLevelDestination(ExamsRoute, "امتحانات", Icons.Rounded.EventNote, "nav_exams"),
+    TopLevelDestination(ExamsRoute, "امتحانات", Icons.AutoMirrored.Rounded.EventNote, "nav_exams"),
     TopLevelDestination(ToolsHubRoute, "ابزارها", Icons.Rounded.GridView, "nav_tools")
 )
 

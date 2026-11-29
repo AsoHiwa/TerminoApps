@@ -72,7 +72,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 @Singleton
 class BackupExportManager @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val dao: AcademicDao,
     private val settingsDataStore: SettingsDataStore,
     private val alarmScheduler: AlarmScheduler,

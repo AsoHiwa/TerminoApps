@@ -10,8 +10,10 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.3.1'
       - name: Prepare debug keystore
         run: |
           if [ -f debug.keystore.base64 ]; then
@@ -23,10 +25,7 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
       - name: Run unit tests and build debug APK
-        run: |
-          if [ ! -f gradlew ]; then gradle wrapper; fi
-          chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest assembleDebug --no-daemon
+        run: gradle :app:testDebugUnitTest assembleDebug --no-daemon --console=plain
       - uses: actions/upload-artifact@v6
         with:
           name: app-debug

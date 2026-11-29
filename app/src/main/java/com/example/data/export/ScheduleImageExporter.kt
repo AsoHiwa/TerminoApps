@@ -54,7 +54,7 @@ data class SavedImageResult(
  */
 @Singleton
 class ScheduleImageExporter @Inject constructor(
-    @ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context
 ) {
     private val imageWidth = 1080
     private val outerMargin = 36f

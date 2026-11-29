@@ -19,7 +19,7 @@ interface WidgetEntryPoint {
 
 @Singleton
 class WidgetRefreshManager @Inject constructor(
-    @ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context
 ) {
     suspend fun refreshAllWidgets() {
         WidgetUpdater.updateAllWidgets(context)

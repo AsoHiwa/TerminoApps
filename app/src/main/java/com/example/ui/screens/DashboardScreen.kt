@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.EventNote
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.AutoGraph
@@ -35,10 +37,8 @@ import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.EventSeat
-import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PendingActions
 import androidx.compose.material.icons.rounded.Person
@@ -871,13 +871,13 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         MiniStatTile(
-                            icon = Icons.Rounded.MenuBook,
+                            icon = Icons.AutoMirrored.Rounded.MenuBook,
                             label = "تعداد دروس",
                             value = DigitFormatter.formatNumber(summary.currentTermCourseCount, usePersian),
                             modifier = Modifier.weight(1f)
                         )
                         MiniStatTile(
-                            icon = Icons.Rounded.FactCheck,
+                            icon = Icons.AutoMirrored.Rounded.FactCheck,
                             label = "واحد انتخابی",
                             value = "${DigitFormatter.formatNumber(summary.currentTermSelectedCredits, usePersian)} / ${DigitFormatter.formatNumber(summary.maxAllowedCredits, usePersian)}",
                             modifier = Modifier.weight(1f)
