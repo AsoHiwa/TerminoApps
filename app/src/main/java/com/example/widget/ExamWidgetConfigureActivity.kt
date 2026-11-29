@@ -183,7 +183,7 @@ fun ExamWidgetConfigureScreen(
             // Top Identity Card
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                border = BorderStroke(1.dp, Color(0x88FB923C)),
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -192,7 +192,7 @@ fun ExamWidgetConfigureScreen(
                         .fillMaxWidth()
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF141820), Color(0xFF211C0D))
+                                listOf(Color(0xFFE65817), Color(0xFF9B266D), Color(0xFF230E45))
                             )
                         )
                         .padding(18.dp),
@@ -200,7 +200,7 @@ fun ExamWidgetConfigureScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        color = Color(0x33FFFFFF),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.size(48.dp)
                     ) {
@@ -208,22 +208,22 @@ fun ExamWidgetConfigureScreen(
                             Icon(
                                 imageVector = Icons.Rounded.EventNote,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = Color(0xFFFFEDD5),
                                 modifier = Modifier.size(26.dp)
                             )
                         }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "تنظیمات ویجت امتحانات ترمینو",
+                            text = "تنظیمات ویجت آزمون پیش رو",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = Color.White
                         )
                         Text(
-                            text = "تعداد امتحانات قابل نمایش در ویجت صفحه اصلی را انتخاب کنید",
+                            text = "تعداد آزمون‌های قابل نمایش در ویجت صفحه اصلی را انتخاب کنید",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Color(0xFFF3E8FF)
                         )
                     }
                 }

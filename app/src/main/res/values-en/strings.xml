@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Termino</string>
-    <string name="widget_exam_name">Exam Countdown</string>
-    <string name="widget_exam_description">Displays countdown for the next 1 or 2 upcoming exams</string>
-    <string name="widget_class_name">Upcoming Class</string>
-    <string name="widget_class_description">Shows your nearest upcoming class, start time, and time remaining</string>
+    <string name="widget_exam_name">Upcoming Exam</string>
+    <string name="widget_exam_description">Displays countdown for the next 1 or 2 upcoming exams with venue and seat number</string>
+    <string name="widget_class_name">Upcoming Classes</string>
+    <string name="widget_class_description">Shows your next 3 upcoming classes with instructor, location, schedule, and live status</string>
 </resources>

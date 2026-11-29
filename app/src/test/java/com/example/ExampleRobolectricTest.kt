@@ -211,13 +211,145 @@ class ExampleRobolectricTest {
             assertEquals(71, courses.sumOf { it.credits })
             assertEquals(9, schedules.size)
             assertEquals(9, exams.size)
-            assertEquals(5, exams.count { it.gregorianEpochDay != null })
+            assertEquals(6, exams.count { it.gregorianEpochDay != null })
+
+            // Verify corrected courses in SeedData
+            val andishe = courses.first { it.courseCode == "9103" }
+            val andisheSched = schedules.first { it.courseId == andishe.id }
+            val andisheExam = exams.first { it.courseId == andishe.id }
+            assertEquals(8 * 60 + 30, andisheSched.startMinutes)
+            assertEquals(10 * 60, andisheSched.endMinutes)
+            assertEquals("سالن اجتماعات (آمفیتئاتر)", andisheSched.location)
+            assertEquals(1405, andisheExam.jalaliYear)
+            assertEquals(10, andisheExam.jalaliMonth)
+            assertEquals(30, andisheExam.jalaliDay)
+            assertEquals(8 * 60, andisheExam.timeMinutes)
+
+            val internetEng = courses.first { it.courseCode == "773012" }
+            val internetSched = schedules.first { it.courseId == internetEng.id }
+            assertEquals(15 * 60, internetSched.startMinutes)
+            assertEquals(18 * 60, internetSched.endMinutes)
+
+            val sport1 = courses.first { it.courseCode == "9123" }
+            val sportSched = schedules.first { it.courseId == sport1.id }
+            assertEquals(8 * 60 + 30, sportSched.startMinutes)
+            assertEquals(10 * 60, sportSched.endMinutes)
+            assertEquals("سالن ۱", sportSched.location)
+
+            val algo = courses.first { it.courseCode == "773009" }
+            val algoSched = schedules.first { it.courseId == algo.id }
+            assertEquals(16 * 60, algoSched.startMinutes)
+            assertEquals(18 * 60, algoSched.endMinutes)
+
             assertTrue(
                 AcademicCalculator.detectScheduleConflicts(
                     schedules,
                     courses.associate { it.id to it.name }
                 ).isEmpty()
             )
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `curriculum upgrade patch updates existing Software profile in-place idempotently and ignores unrelated profiles`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AcademicDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = db.academicDao()
+            // Legacy Software profile with pre-patch times/locations
+            val swId = dao.insertProfile(SeedData.defaultProfile())
+            val andisheCid = dao.insertCourse(
+                com.example.data.local.entity.CourseEntity(
+                    profileId = swId,
+                    courseCode = "9103",
+                    name = "اندیشه اسلامی (۲)",
+                    type = CourseType.GENERAL,
+                    credits = 2,
+                    recommendedTerm = 1,
+                    actualTerm = 1,
+                    status = CourseStatus.IN_PROGRESS
+                )
+            )
+            dao.insertSchedule(
+                com.example.data.local.entity.ClassScheduleEntity(
+                    profileId = swId,
+                    courseId = andisheCid,
+                    dayOfWeek = 0,
+                    startMinutes = 8 * 60,
+                    endMinutes = 10 * 60,
+                    location = "کلاس ۲۰۱",
+                    instructor = "امین اسدی"
+                )
+            )
+            dao.insertExam(
+                com.example.data.local.entity.ExamEntity(
+                    profileId = swId,
+                    courseId = andisheCid,
+                    jalaliYear = null,
+                    jalaliMonth = null,
+                    jalaliDay = null,
+                    gregorianEpochDay = null,
+                    timeMinutes = null
+                )
+            )
+
+            // Unrelated profile (must remain completely untouched even if course code collides)
+            val otherId = dao.insertProfile(
+                SeedData.defaultProfile().copy(
+                    major = "مهندسی برق قدرت",
+                    majorCode = "888"
+                )
+            )
+            val otherCid = dao.insertCourse(
+                com.example.data.local.entity.CourseEntity(
+                    profileId = otherId,
+                    courseCode = "9103",
+                    name = "اندیشه اسلامی (۲)",
+                    type = CourseType.GENERAL,
+                    credits = 2,
+                    recommendedTerm = 1,
+                    actualTerm = 1,
+                    status = CourseStatus.IN_PROGRESS
+                )
+            )
+            dao.insertSchedule(
+                com.example.data.local.entity.ClassScheduleEntity(
+                    profileId = otherId,
+                    courseId = otherCid,
+                    dayOfWeek = 2,
+                    startMinutes = 11 * 60,
+                    endMinutes = 13 * 60,
+                    location = "کلاس ۹۹۹",
+                    instructor = "استاد تست"
+                )
+            )
+
+            val firstRun = SeedData.applyCurriculumCorrectionsToExistingProfiles(dao)
+            assertTrue(firstRun)
+
+            val patchedSwScheds = dao.getSchedules(swId)
+            val patchedSwExams = dao.getExams(swId)
+            assertEquals(1, patchedSwScheds.size) // no duplicate row inserted
+            assertEquals(8 * 60 + 30, patchedSwScheds[0].startMinutes)
+            assertEquals("سالن اجتماعات (آمفیتئاتر)", patchedSwScheds[0].location)
+            assertEquals(1, patchedSwExams.size) // no duplicate exam row inserted
+            assertEquals(1405, patchedSwExams[0].jalaliYear)
+            assertEquals(10, patchedSwExams[0].jalaliMonth)
+            assertEquals(30, patchedSwExams[0].jalaliDay)
+            assertEquals(8 * 60, patchedSwExams[0].timeMinutes)
+
+            // Verify unrelated profile stayed untouched
+            val otherScheds = dao.getSchedules(otherId)
+            assertEquals("کلاس ۹۹۹", otherScheds[0].location)
+            assertEquals(11 * 60, otherScheds[0].startMinutes)
+
+            // Verify idempotency on second run
+            val secondRun = SeedData.applyCurriculumCorrectionsToExistingProfiles(dao)
+            assertEquals(false, secondRun)
         } finally {
             db.close()
         }

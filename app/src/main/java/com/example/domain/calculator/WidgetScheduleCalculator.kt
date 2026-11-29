@@ -6,7 +6,6 @@ import com.example.domain.calendar.JalaliDate
 import com.example.domain.model.ClassSchedule
 import com.example.domain.model.Course
 import com.example.domain.model.ExamInfo
-import com.example.domain.model.StudentProfile
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -20,6 +19,7 @@ enum class ExamUrgency {
 data class UpcomingExamWidgetItem(
     val courseName: String,
     val jalaliDateText: String,
+    val jalaliNumericDateText: String,
     val dayName: String,
     val timeText: String,
     val location: String,
@@ -34,12 +34,14 @@ data class UpcomingClassWidgetItem(
     val dayName: String,
     val isToday: Boolean,
     val isTomorrow: Boolean,
+    val isOngoing: Boolean = false,
     val startTimeText: String,
     val endTimeText: String,
     val timeRangeText: String,
     val remainingText: String,
     val shortRemainingBadge: String,
     val minutesUntilStart: Int,
+    val minutesRemainingInClass: Int = 0,
     val location: String,
     val instructor: String
 )
@@ -85,6 +87,7 @@ object WidgetScheduleCalculator {
                 UpcomingExamWidgetItem(
                     courseName = item.course.name,
                     jalaliDateText = JalaliCalendar.formatJalaliWithMonthName(jDate, usePersianDigits),
+                    jalaliNumericDateText = JalaliCalendar.formatJalali(jDate, usePersianDigits),
                     dayName = dayName,
                     timeText = item.exam.timeMinutes?.let {
                         DigitFormatter.formatTime(it, usePersianDigits)
@@ -100,6 +103,100 @@ object WidgetScheduleCalculator {
             }
     }
 
+    fun findUpcomingClasses(
+        schedules: List<ClassSchedule>,
+        coursesById: Map<Long, Course>,
+        today: LocalDate = LocalDate.now(),
+        nowTime: LocalTime = LocalTime.now(),
+        maxCount: Int = 3,
+        usePersianDigits: Boolean = true
+    ): List<UpcomingClassWidgetItem> {
+        if (schedules.isEmpty()) return emptyList()
+        val todayIr = JalaliCalendar.toIranianDayIndex(today.dayOfWeek)
+        val nowMinutes = nowTime.hour * 60 + nowTime.minute
+
+        data class Candidate(
+            val schedule: ClassSchedule,
+            val dayOffset: Int,
+            val minutesUntil: Int,
+            val isOngoing: Boolean,
+            val minutesLeftInClass: Int
+        )
+
+        val candidates = mutableListOf<Candidate>()
+        for (sched in schedules) {
+            val isOngoingNow = sched.dayOfWeek == todayIr &&
+                nowMinutes >= sched.startMinutes &&
+                nowMinutes < sched.endMinutes
+            if (isOngoingNow) {
+                val left = (sched.endMinutes - nowMinutes).coerceAtLeast(1)
+                candidates += Candidate(
+                    schedule = sched,
+                    dayOffset = 0,
+                    minutesUntil = 0,
+                    isOngoing = true,
+                    minutesLeftInClass = left
+                )
+            } else {
+                val baseOffset = (sched.dayOfWeek - todayIr + 7) % 7
+                val effectiveOffset = if (baseOffset == 0 && sched.startMinutes <= nowMinutes) {
+                    7
+                } else {
+                    baseOffset
+                }
+                val minutesUntil = effectiveOffset * 1440 - nowMinutes + sched.startMinutes
+                if (minutesUntil > 0) {
+                    candidates += Candidate(
+                        schedule = sched,
+                        dayOffset = effectiveOffset,
+                        minutesUntil = minutesUntil,
+                        isOngoing = false,
+                        minutesLeftInClass = 0
+                    )
+                }
+            }
+        }
+
+        val sorted = candidates.sortedWith(
+            compareByDescending<Candidate> { it.isOngoing }
+                .thenBy { it.minutesUntil }
+                .thenBy { it.schedule.startMinutes }
+        )
+
+        return sorted.take(maxCount.coerceAtLeast(1)).map { best ->
+            val sched = best.schedule
+            val courseName = coursesById[sched.courseId]?.name ?: "کلاس درسی"
+            val startStr = DigitFormatter.formatTime(sched.startMinutes, usePersianDigits)
+            val endStr = DigitFormatter.formatTime(sched.endMinutes, usePersianDigits)
+            val remaining = if (best.isOngoing) {
+                formatOngoingRemaining(best.minutesLeftInClass, usePersianDigits)
+            } else {
+                formatRemainingDuration(best.minutesUntil, best.dayOffset, usePersianDigits)
+            }
+            val shortBadge = if (best.isOngoing) {
+                "در حال برگزاری"
+            } else {
+                formatShortRemainingBadge(best.minutesUntil, best.dayOffset, usePersianDigits)
+            }
+            UpcomingClassWidgetItem(
+                courseName = courseName,
+                dayName = JalaliCalendar.dayName(sched.dayOfWeek),
+                isToday = best.dayOffset == 0,
+                isTomorrow = best.dayOffset == 1,
+                isOngoing = best.isOngoing,
+                startTimeText = startStr,
+                endTimeText = endStr,
+                timeRangeText = "$startStr تا $endStr",
+                remainingText = remaining,
+                shortRemainingBadge = shortBadge,
+                minutesUntilStart = best.minutesUntil,
+                minutesRemainingInClass = best.minutesLeftInClass,
+                location = sched.location,
+                instructor = sched.instructor
+            )
+        }
+    }
+
     fun findNearestUpcomingClass(
         schedules: List<ClassSchedule>,
         coursesById: Map<Long, Course>,
@@ -107,47 +204,31 @@ object WidgetScheduleCalculator {
         nowTime: LocalTime = LocalTime.now(),
         usePersianDigits: Boolean = true
     ): UpcomingClassWidgetItem? {
-        if (schedules.isEmpty()) return null
-        val todayIr = JalaliCalendar.toIranianDayIndex(today.dayOfWeek)
-        val nowMinutes = nowTime.hour * 60 + nowTime.minute
+        return findUpcomingClasses(
+            schedules = schedules,
+            coursesById = coursesById,
+            today = today,
+            nowTime = nowTime,
+            maxCount = 1,
+            usePersianDigits = usePersianDigits
+        ).firstOrNull()
+    }
 
-        data class Candidate(val schedule: ClassSchedule, val dayOffset: Int, val minutesUntil: Int)
-
-        val candidates = mutableListOf<Candidate>()
-        for (sched in schedules) {
-            val baseOffset = (sched.dayOfWeek - todayIr + 7) % 7
-            val effectiveOffset = if (baseOffset == 0 && sched.startMinutes <= nowMinutes) {
-                7
-            } else {
-                baseOffset
-            }
-            val minutesUntil = effectiveOffset * 1440 - nowMinutes + sched.startMinutes
-            if (minutesUntil > 0) {
-                candidates += Candidate(sched, effectiveOffset, minutesUntil)
-            }
+    fun formatOngoingRemaining(
+        minutesLeft: Int,
+        usePersianDigits: Boolean
+    ): String {
+        val total = minutesLeft.coerceAtLeast(1)
+        val hours = total / 60
+        val mins = total % 60
+        return when {
+            hours > 0 && mins > 0 ->
+                "در حال برگزاری • ${DigitFormatter.formatNumber(hours, usePersianDigits)}س ${DigitFormatter.formatNumber(mins, usePersianDigits)}د تا پایان"
+            hours > 0 ->
+                "در حال برگزاری • ${DigitFormatter.formatNumber(hours, usePersianDigits)} ساعت تا پایان"
+            else ->
+                "در حال برگزاری • ${DigitFormatter.formatNumber(mins, usePersianDigits)} دقیقه تا پایان"
         }
-
-        val best = candidates.minWithOrNull(compareBy({ it.minutesUntil }, { it.schedule.startMinutes }))
-            ?: return null
-        val sched = best.schedule
-        val courseName = coursesById[sched.courseId]?.name ?: "کلاس درسی"
-        val startStr = DigitFormatter.formatTime(sched.startMinutes, usePersianDigits)
-        val endStr = DigitFormatter.formatTime(sched.endMinutes, usePersianDigits)
-
-        return UpcomingClassWidgetItem(
-            courseName = courseName,
-            dayName = JalaliCalendar.dayName(sched.dayOfWeek),
-            isToday = best.dayOffset == 0,
-            isTomorrow = best.dayOffset == 1,
-            startTimeText = startStr,
-            endTimeText = endStr,
-            timeRangeText = "$startStr تا $endStr",
-            remainingText = formatRemainingDuration(best.minutesUntil, best.dayOffset, usePersianDigits),
-            shortRemainingBadge = formatShortRemainingBadge(best.minutesUntil, best.dayOffset, usePersianDigits),
-            minutesUntilStart = best.minutesUntil,
-            location = sched.location,
-            instructor = sched.instructor
-        )
     }
 
     fun formatRemainingDuration(

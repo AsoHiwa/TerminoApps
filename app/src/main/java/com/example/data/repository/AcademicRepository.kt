@@ -75,11 +75,21 @@ class AcademicRepository @Inject constructor(
             val activeId = settingsDataStore.settingsFlow.first().activeProfileId
             val validId = if (existing.any { it.id == activeId }) activeId else existing.first().id
             if (validId != activeId) settingsDataStore.setActiveProfileId(validId)
+
+            if (!settingsDataStore.curriculumPatchV3AppliedFlow.first()) {
+                val changed = SeedData.applyCurriculumCorrectionsToExistingProfiles(dao)
+                settingsDataStore.setCurriculumPatchV3Applied(true)
+                if (changed) {
+                    alarmScheduler.rescheduleAllReminders()
+                    widgetRefreshManager.refreshAllWidgets()
+                }
+            }
             return@withLock validId
         }
 
         val profileId = createSeededProfileInternal(SeedData.defaultProfile().toDomain())
         settingsDataStore.setActiveProfileId(profileId)
+        settingsDataStore.setCurriculumPatchV3Applied(true)
         alarmScheduler.rescheduleAllReminders()
         widgetRefreshManager.refreshAllWidgets()
         return@withLock profileId

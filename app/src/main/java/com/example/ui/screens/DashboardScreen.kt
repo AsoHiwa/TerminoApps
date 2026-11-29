@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -91,6 +95,7 @@ fun DashboardScreen(
     onNavigateToSimulator: () -> Unit,
     onNavigateToRemaining: () -> Unit,
     onNavigateToExams: () -> Unit,
+    onNavigateToSchedule: () -> Unit = {},
     onNavigateToStudyTimer: () -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -431,17 +436,18 @@ fun DashboardScreen(
             }
         }
 
-        // 4. Upcoming Class Card (shown whenever schedules exist)
+        // 4. Upcoming / Ongoing Class Card (Harmonized with Blue-Cyan-Navy Class Widget)
         if (upcomingClass != null) {
             item {
                 UpcomingClassDashboardCard(
                     item = upcomingClass,
-                    isDark = isDark
+                    isDark = isDark,
+                    onClick = onNavigateToSchedule
                 )
             }
         }
 
-        // 5. Next Exam Spotlight Card (Urgency-Aware & Compact)
+        // 5. Next Exam Spotlight Card (Harmonized with Orange-Coral-Purple Exam Widget)
         item {
             val next = summary.nextExam
             val daysRemaining = next?.daysRemaining
@@ -449,8 +455,9 @@ fun DashboardScreen(
             val isSoon = daysRemaining != null && daysRemaining in 2L..3L
             val spotlightAccent = when {
                 next == null -> MaterialTheme.colorScheme.outlineVariant
-                isUrgent -> MaterialTheme.colorScheme.error
-                else -> MaterialTheme.colorScheme.primary
+                isUrgent -> Color(0xFFF43F5E)
+                isSoon -> Color(0xFFFB923C)
+                else -> if (isDark) Color(0xFFC084FC) else MaterialTheme.colorScheme.primary
             }
             val spotlightGradient = when {
                 next == null -> listOf(
@@ -458,11 +465,13 @@ fun DashboardScreen(
                     MaterialTheme.colorScheme.surface
                 )
                 isUrgent -> listOf(
-                    MaterialTheme.colorScheme.error.copy(alpha = if (isDark) 0.18f else 0.10f),
+                    Color(0xFFF43F5E).copy(alpha = if (isDark) 0.22f else 0.11f),
+                    Color(0xFF9333EA).copy(alpha = if (isDark) 0.14f else 0.06f),
                     MaterialTheme.colorScheme.surface
                 )
                 else -> listOf(
-                    MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.08f),
+                    Color(0xFFEA580C).copy(alpha = if (isDark) 0.16f else 0.08f),
+                    Color(0xFF7C3AED).copy(alpha = if (isDark) 0.15f else 0.07f),
                     MaterialTheme.colorScheme.surface
                 )
             }
@@ -476,6 +485,7 @@ fun DashboardScreen(
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
                     .testTag("next_exam_card")
                     .clickable { onNavigateToExams() }
             ) {
@@ -583,45 +593,68 @@ fun DashboardScreen(
                                     }
                                 }
 
-                                Surface(
-                                    color = if (isUrgent) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.primaryContainer
+                                val examRingProgress by animateFloatAsState(
+                                    targetValue = when {
+                                        daysRemaining == null -> 0.2f
+                                        daysRemaining <= 0L -> 1f
+                                        daysRemaining == 1L -> 0.92f
+                                        daysRemaining <= 3L -> 0.78f
+                                        daysRemaining <= 7L -> 0.60f
+                                        else -> (1f - (daysRemaining / 45f)).coerceIn(0.22f, 0.45f)
                                     },
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                                    ),
-                                    shape = RoundedCornerShape(18.dp),
-                                    modifier = Modifier.size(width = 76.dp, height = 74.dp)
+                                    animationSpec = tween(durationMillis = 700),
+                                    label = "exam_ring_progress"
+                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.size(80.dp)
                                 ) {
+                                    val ringTrack = spotlightAccent.copy(alpha = 0.22f)
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        val strokeW = 5.5.dp.toPx()
+                                        val pad = strokeW / 2f
+                                        val arcSz = Size(size.width - strokeW, size.height - strokeW)
+                                        drawArc(
+                                            color = ringTrack,
+                                            startAngle = 0f,
+                                            sweepAngle = 360f,
+                                            useCenter = false,
+                                            topLeft = Offset(pad, pad),
+                                            size = arcSz,
+                                            style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                        )
+                                        drawArc(
+                                            brush = Brush.sweepGradient(
+                                                listOf(Color(0xFFFB923C), Color(0xFFF43F5E), Color(0xFFC084FC), Color(0xFFFB923C))
+                                            ),
+                                            startAngle = -90f,
+                                            sweepAngle = 360f * examRingProgress,
+                                            useCenter = false,
+                                            topLeft = Offset(pad, pad),
+                                            size = arcSz,
+                                            style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                        )
+                                    }
                                     Column(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
+                                        verticalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(8.dp)
                                     ) {
                                         Text(
                                             text = countdownMain,
                                             style = if (daysRemaining != null && daysRemaining <= 1L) {
                                                 MaterialTheme.typography.titleMedium
                                             } else {
-                                                MaterialTheme.typography.headlineSmall
+                                                MaterialTheme.typography.titleLarge
                                             },
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isUrgent) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.primary
+                                            color = if (isUrgent) Color(0xFFF43F5E) else spotlightAccent
                                         )
                                         if (countdownSub.isNotEmpty()) {
                                             Text(
                                                 text = countdownSub,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = if (isUrgent) {
-                                                    MaterialTheme.colorScheme.onError.copy(alpha = 0.9f)
-                                                } else {
-                                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                                },
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1
                                             )
                                         }
@@ -1178,14 +1211,31 @@ private fun QuickActionTile(
 @Composable
 private fun UpcomingClassDashboardCard(
     item: UpcomingClassWidgetItem,
-    isDark: Boolean
+    isDark: Boolean,
+    onClick: () -> Unit
 ) {
-    val accent = MaterialTheme.colorScheme.primary
-    val gradient = listOf(
-        accent.copy(alpha = if (isDark) 0.13f else 0.07f),
-        MaterialTheme.colorScheme.surface
-    )
+    val accent = if (item.isOngoing) {
+        StatusPassedColor
+    } else if (isDark) {
+        Color(0xFF38BDF8)
+    } else {
+        Color(0xFF0E7490)
+    }
+    val gradient = if (item.isOngoing) {
+        listOf(
+            StatusPassedColor.copy(alpha = if (isDark) 0.18f else 0.10f),
+            Color(0xFF0E7490).copy(alpha = if (isDark) 0.12f else 0.05f),
+            MaterialTheme.colorScheme.surface
+        )
+    } else {
+        listOf(
+            Color(0xFF0891B2).copy(alpha = if (isDark) 0.18f else 0.09f),
+            Color(0xFF1E40AF).copy(alpha = if (isDark) 0.13f else 0.05f),
+            MaterialTheme.colorScheme.surface
+        )
+    }
     val dayChip = when {
+        item.isOngoing -> "در حال برگزاری"
         item.isToday -> "امروز • ${item.dayName}"
         item.isTomorrow -> "فردا • ${item.dayName}"
         else -> item.dayName
@@ -1193,11 +1243,16 @@ private fun UpcomingClassDashboardCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.42f)),
+        border = BorderStroke(
+            width = if (item.isOngoing) 1.4.dp else 1.dp,
+            color = accent.copy(alpha = if (item.isOngoing) 0.72f else 0.45f)
+        ),
         shape = RoundedCornerShape(22.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
             .testTag("upcoming_class_card")
+            .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
@@ -1239,13 +1294,14 @@ private fun UpcomingClassDashboardCard(
                             }
                         }
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            color = if (item.isOngoing) StatusPassedColor else MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
                                 text = dayChip,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (item.isOngoing) FontWeight.Bold else FontWeight.Medium,
+                                color = if (item.isOngoing) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -1256,56 +1312,64 @@ private fun UpcomingClassDashboardCard(
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text(
-                            text = "شروع ${item.startTimeText}",
+                            text = if (item.isOngoing) "تا ${item.endTimeText}" else "شروع ${item.startTimeText}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = if (item.isOngoing || !isDark) Color.White else Color(0xFF061B2E),
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = item.courseName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            ExamMetaInline(
-                                icon = Icons.Rounded.Schedule,
-                                text = item.timeRangeText
+                AnimatedContent(targetState = item, label = "upcoming_class_content") { currentItem ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = currentItem.courseName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            if (item.location.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 ExamMetaInline(
-                                    icon = Icons.Rounded.LocationOn,
-                                    text = item.location
+                                    icon = Icons.Rounded.Schedule,
+                                    text = currentItem.timeRangeText
                                 )
+                                if (currentItem.location.isNotBlank()) {
+                                    ExamMetaInline(
+                                        icon = Icons.Rounded.LocationOn,
+                                        text = currentItem.location
+                                    )
+                                }
+                                if (currentItem.instructor.isNotBlank()) {
+                                    ExamMetaInline(
+                                        icon = Icons.Rounded.Person,
+                                        text = currentItem.instructor
+                                    )
+                                }
                             }
                         }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Surface(
-                        color = StatusPassedColor.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(
-                            text = item.remainingText,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = StatusPassedColor,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            color = StatusPassedColor.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = currentItem.remainingText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = StatusPassedColor,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }

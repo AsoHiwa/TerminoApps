@@ -44,6 +44,7 @@ class SettingsDataStore @Inject constructor(
         val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
         val QUIET_START_MINUTES = intPreferencesKey("quiet_start_minutes")
         val QUIET_END_MINUTES = intPreferencesKey("quiet_end_minutes")
+        val CURRICULUM_PATCH_V3_APPLIED = booleanPreferencesKey("curriculum_patch_v3_applied")
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -125,5 +126,13 @@ class SettingsDataStore @Inject constructor(
             prefs[Keys.QUIET_START_MINUTES] = settings.quietStartMinutes
             prefs[Keys.QUIET_END_MINUTES] = settings.quietEndMinutes
         }
+    }
+
+    val curriculumPatchV3AppliedFlow: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
+        prefs[Keys.CURRICULUM_PATCH_V3_APPLIED] ?: false
+    }
+
+    suspend fun setCurriculumPatchV3Applied(applied: Boolean) {
+        context.settingsDataStore.edit { it[Keys.CURRICULUM_PATCH_V3_APPLIED] = applied }
     }
 }

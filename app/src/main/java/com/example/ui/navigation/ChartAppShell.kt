@@ -112,6 +112,8 @@ private val topLevelDestinations = listOf(
 @Composable
 fun ChartAppShell(
     viewModel: MainViewModel,
+    deepLinkTarget: String? = null,
+    onDeepLinkConsumed: () -> Unit = {},
     onRequestBiometric: (onSuccess: () -> Unit) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -210,6 +212,16 @@ fun ChartAppShell(
             }
         }
 
+        LaunchedEffect(deepLinkTarget, splashDone, state.isLoading, state.settings.onboardingCompleted, isUnlocked) {
+            if (!deepLinkTarget.isNullOrBlank()) {
+                when (deepLinkTarget) {
+                    com.example.MainActivity.NAV_TARGET_EXAMS -> navigateTopLevel(ExamsRoute)
+                    com.example.MainActivity.NAV_TARGET_SCHEDULE -> navigateTopLevel(ScheduleRoute)
+                }
+                onDeepLinkConsumed()
+            }
+        }
+
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -294,6 +306,7 @@ fun ChartAppShell(
                             onNavigateToSimulator = { navController.navigate(SimulatorRoute) },
                             onNavigateToRemaining = { navController.navigate(RemainingRoute) },
                             onNavigateToExams = { navigateTopLevel(ExamsRoute) },
+                            onNavigateToSchedule = { navigateTopLevel(ScheduleRoute) },
                             onNavigateToStudyTimer = { navController.navigate(StudyTimerRoute) }
                         )
                     }

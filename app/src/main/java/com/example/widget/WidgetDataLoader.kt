@@ -23,10 +23,13 @@ data class ExamWidgetPayload(
 
 data class ClassWidgetPayload(
     val profileName: String,
-    val upcomingClass: UpcomingClassWidgetItem?,
+    val classes: List<UpcomingClassWidgetItem>,
     val hasAnyProfile: Boolean,
     val usePersianDigits: Boolean
-)
+) {
+    val upcomingClass: UpcomingClassWidgetItem?
+        get() = classes.firstOrNull()
+}
 
 object WidgetDataLoader {
 
@@ -63,7 +66,7 @@ object WidgetDataLoader {
         }
     }
 
-    suspend fun loadClassWidgetPayload(context: Context): ClassWidgetPayload {
+    suspend fun loadClassWidgetPayload(context: Context, maxCount: Int = 3): ClassWidgetPayload {
         return withDaoAndStore(context) { dao, settingsStore ->
             val settings = runCatching { settingsStore.settingsFlow.first() }.getOrNull()
             val usePersian = settings?.usePersianDigits ?: true
@@ -71,7 +74,7 @@ object WidgetDataLoader {
             if (profiles.isEmpty()) {
                 return@withDaoAndStore ClassWidgetPayload(
                     profileName = "ترمینو",
-                    upcomingClass = null,
+                    classes = emptyList(),
                     hasAnyProfile = false,
                     usePersianDigits = usePersian
                 )
@@ -80,16 +83,17 @@ object WidgetDataLoader {
             val profile = (profiles.firstOrNull { it.id == activeId } ?: profiles.first()).toDomain()
             val coursesById = dao.getCourses(profile.id).map { it.toDomain() }.associateBy { it.id }
             val schedules = dao.getSchedules(profile.id).map { it.toDomain() }
-            val upcoming = WidgetScheduleCalculator.findNearestUpcomingClass(
+            val upcomingClasses = WidgetScheduleCalculator.findUpcomingClasses(
                 schedules = schedules,
                 coursesById = coursesById,
                 today = LocalDate.now(),
                 nowTime = LocalTime.now(),
+                maxCount = maxCount,
                 usePersianDigits = usePersian
             )
             ClassWidgetPayload(
                 profileName = profile.fullName,
-                upcomingClass = upcoming,
+                classes = upcomingClasses,
                 hasAnyProfile = true,
                 usePersianDigits = usePersian
             )

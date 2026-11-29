@@ -55,9 +55,9 @@ class TerminoUpgradesTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `version bumped to 1_0_1 and versionCode 2`() {
-        assertEquals("1.0.1", BuildConfig.VERSION_NAME)
-        assertEquals(2, BuildConfig.VERSION_CODE)
+    fun `version bumped to 1_0_2 and versionCode 3`() {
+        assertEquals("1.0.2", BuildConfig.VERSION_NAME)
+        assertEquals(3, BuildConfig.VERSION_CODE)
         assertEquals("com.aistudio.unichart.rmkxpq", BuildConfig.APPLICATION_ID)
     }
 
@@ -421,5 +421,83 @@ class TerminoUpgradesTest {
         assertEquals(2, currentSelection)
         composeRule.onNodeWithTag("widget_config_save_button").performScrollTo().performClick()
         assertTrue(savedTriggered)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(shadows = [TestPdfDocumentShadow::class])
+    fun `transcript PDF export produces valid non-empty PDF across multi-term courses`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            context,
+            com.example.data.local.database.AcademicDatabase::class.java
+        ).allowMainThreadQueries().build()
+        try {
+            val dao = db.academicDao()
+            val settings = SettingsDataStore(context)
+            val manager = com.example.data.export.BackupExportManager(
+                context = context,
+                dao = dao,
+                settingsDataStore = settings,
+                alarmScheduler = com.example.alarm.AlarmScheduler(context, dao, settings),
+                documentOcrExtractor = com.example.data.importexport.DocumentOcrExtractor(context),
+                scheduleImageExporter = ScheduleImageExporter(context),
+                widgetRefreshManager = com.example.widget.WidgetRefreshManager(context)
+            )
+            val profile = StudentProfile(
+                id = 1L,
+                firstName = "آسو",
+                lastName = "هیوا",
+                studentNumber = "40112345",
+                university = "دانشگاه ملی مهارت",
+                faculty = "دانشکده پسران ارومیه",
+                major = "مهندسی حرفه‌ای کامپیوتر – نرم‌افزار"
+            )
+            val terms = (1..4).map {
+                com.example.domain.model.TermInfo(id = it.toLong(), profileId = 1L, termNumber = it, code = "05$it", title = "ترم $it")
+            }
+            val courses = (1..28).map { idx ->
+                Course(
+                    id = idx.toLong(),
+                    profileId = 1L,
+                    courseCode = "7730%02d".format(idx),
+                    name = "درس تخصصی نمونه شماره $idx",
+                    type = CourseType.SPECIALIZED,
+                    credits = if (idx % 3 == 0) 2 else 3,
+                    recommendedTerm = ((idx - 1) / 7) + 1,
+                    actualTerm = ((idx - 1) / 7) + 1,
+                    status = when {
+                        idx <= 18 -> CourseStatus.PASSED
+                        idx == 19 -> CourseStatus.FAILED
+                        idx <= 25 -> CourseStatus.IN_PROGRESS
+                        else -> CourseStatus.NOT_TAKEN
+                    },
+                    grade = when {
+                        idx <= 18 -> 17.5
+                        idx == 19 -> 8.25
+                        else -> null
+                    }
+                )
+            }
+
+            val uri = manager.generateTranscriptPdfUri(
+                profile = profile,
+                terms = terms,
+                courses = courses,
+                cumulativeGpa = 17.12,
+                usePersianDigits = true,
+                selectedFont = AppFont.VAZIRMATN
+            )
+            assertTrue(uri.toString().contains("fileprovider"))
+            assertTrue(TestPdfDocumentShadow.lastRenderedPageCount >= 2)
+
+            val outFile = java.io.File(java.io.File(context.cacheDir, "exports"), "کارنامه_تحصیلی_1.pdf")
+            assertTrue(outFile.exists())
+            val bytes = outFile.readBytes()
+            assertTrue(bytes.size > 2000)
+            assertEquals("%PDF-", String(bytes.copyOfRange(0, 5), Charsets.US_ASCII))
+        } finally {
+            db.close()
+        }
     }
 }

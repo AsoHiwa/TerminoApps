@@ -219,4 +219,108 @@ class WidgetsAndDashboardTest {
         composeRule.onNodeWithTag("next_exam_card").assertIsDisplayed()
         composeRule.onNodeWithText("فوری • فردا").assertIsDisplayed()
     }
+
+    @Test
+    fun `widget calculator returns up to 3 upcoming classes and prioritizes active ongoing class`() {
+        val saturday = LocalDate.of(2026, 1, 10) // Saturday -> Iranian day 0
+        val c1 = Course(id = 1L, name = "اندیشه اسلامی (۲)", type = CourseType.GENERAL, credits = 2, recommendedTerm = 1, actualTerm = 1, status = CourseStatus.IN_PROGRESS)
+        val c2 = Course(id = 2L, name = "آزمایشگاه پایگاه داده‌ها ۲", type = CourseType.SPECIALIZED, credits = 1, recommendedTerm = 1, actualTerm = 1, status = CourseStatus.IN_PROGRESS)
+        val c3 = Course(id = 3L, name = "مهندسی اینترنت", type = CourseType.SPECIALIZED, credits = 3, recommendedTerm = 1, actualTerm = 1, status = CourseStatus.IN_PROGRESS)
+        val c4 = Course(id = 4L, name = "ورزش ۱", type = CourseType.GENERAL, credits = 1, recommendedTerm = 1, actualTerm = 1, status = CourseStatus.IN_PROGRESS)
+
+        val schedules = listOf(
+            ClassSchedule(id = 1L, courseId = 1L, dayOfWeek = 0, startMinutes = 8 * 60 + 30, endMinutes = 10 * 60, location = "سالن اجتماعات (آمفیتئاتر)", instructor = "امین اسدی"),
+            ClassSchedule(id = 2L, courseId = 2L, dayOfWeek = 0, startMinutes = 10 * 60, endMinutes = 13 * 60, location = "سایت ۵", instructor = "توحید عزیزی"),
+            ClassSchedule(id = 3L, courseId = 3L, dayOfWeek = 0, startMinutes = 15 * 60, endMinutes = 18 * 60, location = "سایت ۲", instructor = "قاسم غلام‌محبی"),
+            ClassSchedule(id = 4L, courseId = 4L, dayOfWeek = 1, startMinutes = 8 * 60 + 30, endMinutes = 10 * 60, location = "سالن ۱", instructor = "میلاد پورابراهیم")
+        )
+        val courseMap = mapOf(1L to c1, 2L to c2, 3L to c3, 4L to c4)
+
+        val upcoming = WidgetScheduleCalculator.findUpcomingClasses(
+            schedules = schedules,
+            coursesById = courseMap,
+            today = saturday,
+            nowTime = LocalTime.of(9, 15), // Right in the middle of اندیشه اسلامی (۲)
+            maxCount = 3,
+            usePersianDigits = true
+        )
+
+        assertEquals(3, upcoming.size)
+        // First item must be the currently ongoing class
+        assertEquals("اندیشه اسلامی (۲)", upcoming[0].courseName)
+        assertEquals(true, upcoming[0].isOngoing)
+        assertEquals("در حال برگزاری", upcoming[0].shortRemainingBadge)
+        assertEquals(45, upcoming[0].minutesRemainingInClass)
+        assertEquals("امین اسدی", upcoming[0].instructor)
+        // Remaining 2 items follow chronologically
+        assertEquals("آزمایشگاه پایگاه داده‌ها ۲", upcoming[1].courseName)
+        assertEquals(false, upcoming[1].isOngoing)
+        assertEquals("مهندسی اینترنت", upcoming[2].courseName)
+    }
+
+    @Test
+    fun `dashboard upcoming class card highlights live ongoing class with green badge`() {
+        val today = LocalDate.now()
+        val todayIr = JalaliCalendar.toIranianDayIndex(today.dayOfWeek)
+        val now = LocalTime.now()
+        val nowMins = now.hour * 60 + now.minute
+        // Guard against boundary right near midnight by picking a safe window or skipping only if within 2 mins of 23:59
+        val startMins = (nowMins - 15).coerceIn(0, 23 * 60)
+        val endMins = (startMins + 60).coerceAtMost(24 * 60 - 1)
+
+        val course = Course(
+            id = 1L,
+            profileId = 1L,
+            courseCode = "9103",
+            name = "اندیشه اسلامی (۲)",
+            type = CourseType.GENERAL,
+            credits = 2,
+            recommendedTerm = 1,
+            actualTerm = 1,
+            status = CourseStatus.IN_PROGRESS
+        )
+        val sched = ClassSchedule(
+            id = 10L,
+            profileId = 1L,
+            courseId = 1L,
+            dayOfWeek = todayIr,
+            startMinutes = startMins,
+            endMinutes = endMins,
+            location = "سالن اجتماعات (آمفیتئاتر)",
+            instructor = "امین اسدی"
+        )
+        val summary = AcademicCalculator.buildDashboardSummary(
+            profile = StudentProfile(),
+            courses = listOf(course),
+            attempts = emptyList(),
+            exams = emptyList(),
+            todayEpochDay = today.toEpochDay()
+        )
+
+        composeRule.setContent {
+            ChartTahsiliTheme(themeMode = ThemeMode.DARK) {
+                DashboardScreen(
+                    state = MainUiState(
+                        isLoading = false,
+                        courses = listOf(course),
+                        schedules = listOf(sched),
+                        dashboardSummary = summary
+                    ),
+                    onOpenProfiles = {},
+                    onNavigateToTranscript = {},
+                    onNavigateToSimulator = {},
+                    onNavigateToRemaining = {},
+                    onNavigateToExams = {},
+                    onNavigateToSchedule = {},
+                    onNavigateToStudyTimer = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("dashboard_list")
+            .performScrollToNode(hasTestTag("upcoming_class_card"))
+        composeRule.onNodeWithTag("upcoming_class_card").assertIsDisplayed()
+        composeRule.onNodeWithText("اندیشه اسلامی (۲)").assertIsDisplayed()
+        composeRule.onNodeWithText("در حال برگزاری").assertIsDisplayed()
+    }
 }

@@ -1,33 +1,50 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.navigation.ChartAppShell
 import com.example.ui.viewmodel.MainViewModel
 import com.example.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
+    private val pendingNavTarget = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingNavTarget.value = intent?.getStringExtra(EXTRA_NAV_TARGET)
         setContent {
+            val navTarget by pendingNavTarget.collectAsStateWithLifecycle()
             ChartAppShell(
                 viewModel = viewModel,
+                deepLinkTarget = navTarget,
+                onDeepLinkConsumed = { pendingNavTarget.value = null },
                 onRequestBiometric = { onSuccess ->
                     authenticateWithBiometric(onSuccess)
                 }
             )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(EXTRA_NAV_TARGET)?.let { target ->
+            pendingNavTarget.value = target
         }
     }
 
@@ -67,5 +84,11 @@ class MainActivity : FragmentActivity() {
             )
             .build()
         prompt.authenticate(promptInfo)
+    }
+
+    companion object {
+        const val EXTRA_NAV_TARGET = "extra_nav_target"
+        const val NAV_TARGET_EXAMS = "exams"
+        const val NAV_TARGET_SCHEDULE = "schedule"
     }
 }

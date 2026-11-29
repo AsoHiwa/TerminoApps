@@ -75,8 +75,8 @@ object SeedData {
             termNumber = 1,
             status = CourseStatus.IN_PROGRESS,
             professor = "امین اسدی",
-            schedule = SeedScheduleSpec(0, 8 * 60, 10 * 60, "کلاس ۲۱۰", "امین اسدی"),
-            exam = SeedExamSpec(null, null, null, null)
+            schedule = SeedScheduleSpec(0, 8 * 60 + 30, 10 * 60, "سالن اجتماعات (آمفیتئاتر)", "امین اسدی"),
+            exam = SeedExamSpec(1405, 10, 30, 8 * 60)
         ),
         SeedCourseSpec(
             seedKey = "t1_db_lab2",
@@ -99,7 +99,7 @@ object SeedData {
             termNumber = 1,
             status = CourseStatus.IN_PROGRESS,
             professor = "قاسم غلام‌محبی",
-            schedule = SeedScheduleSpec(0, 14 * 60, 18 * 60, "سایت ۲", "قاسم غلام‌محبی"),
+            schedule = SeedScheduleSpec(0, 15 * 60, 18 * 60, "سایت ۲", "قاسم غلام‌محبی"),
             exam = SeedExamSpec(1405, 10, 26, 10 * 60 + 30)
         ),
         SeedCourseSpec(
@@ -111,7 +111,7 @@ object SeedData {
             termNumber = 1,
             status = CourseStatus.IN_PROGRESS,
             professor = "میلاد پورابراهیم",
-            schedule = SeedScheduleSpec(1, 8 * 60 + 30, 10 * 60, "سالن ۲", "میلاد پورابراهیم"),
+            schedule = SeedScheduleSpec(1, 8 * 60 + 30, 10 * 60, "سالن ۱", "میلاد پورابراهیم"),
             exam = SeedExamSpec(null, null, null, null)
         ),
         SeedCourseSpec(
@@ -135,7 +135,7 @@ object SeedData {
             termNumber = 1,
             status = CourseStatus.IN_PROGRESS,
             professor = "مهدی قرهچالی",
-            schedule = SeedScheduleSpec(1, 14 * 60, 16 * 60, "کلاس ۲۰۳", "مهدی قرهچالی"),
+            schedule = SeedScheduleSpec(1, 16 * 60, 18 * 60, "کلاس ۲۰۳", "مهدی قرهچالی"),
             exam = SeedExamSpec(1405, 10, 21, 10 * 60 + 30)
         ),
         SeedCourseSpec(
@@ -254,5 +254,149 @@ object SeedData {
             location = "",
             notes = ""
         )
+    }
+
+    /**
+     * Applies the latest verified schedule and exam updates directly onto matching Software
+     * Engineering profiles in an existing Room database without creating duplicate rows or
+     * altering unrelated courses or unrelated profiles.
+     */
+    suspend fun applyCurriculumCorrectionsToExistingProfiles(dao: com.example.data.local.dao.AcademicDao): Boolean {
+        var modified = false
+        val profiles = dao.getAllProfiles()
+        for (profile in profiles) {
+            val isSoftwareProfile = profile.majorCode == "773" ||
+                profile.major.contains("نرم‌افزار") ||
+                profile.major.contains("نرم افزار")
+            if (!isSoftwareProfile) continue
+
+            val courses = dao.getCourses(profile.id)
+            if (courses.isEmpty()) continue
+            val schedules = dao.getSchedules(profile.id)
+            val exams = dao.getExams(profile.id)
+
+            fun findCourse(code: String, normalizedName: String): CourseEntity? {
+                return courses.firstOrNull { it.courseCode.trim() == code }
+                    ?: courses.firstOrNull { normalizeCourseTitle(it.name) == normalizeCourseTitle(normalizedName) }
+            }
+
+            // 1. اندیشه اسلامی (۲)
+            findCourse("9103", "اندیشه اسلامی (۲)")?.let { course ->
+                val existingSched = schedules.firstOrNull { it.courseId == course.id }
+                if (existingSched != null) {
+                    val updated = existingSched.copy(
+                        startMinutes = 8 * 60 + 30,
+                        endMinutes = 10 * 60,
+                        location = "سالن اجتماعات (آمفیتئاتر)"
+                    )
+                    if (updated != existingSched) {
+                        dao.updateSchedule(updated)
+                        modified = true
+                    }
+                } else {
+                    dao.insertSchedule(
+                        ClassScheduleEntity(
+                            profileId = profile.id,
+                            courseId = course.id,
+                            dayOfWeek = 0,
+                            startMinutes = 8 * 60 + 30,
+                            endMinutes = 10 * 60,
+                            location = "سالن اجتماعات (آمفیتئاتر)",
+                            instructor = course.professor.ifBlank { "امین اسدی" },
+                            weekParity = WeekParity.ALL
+                        )
+                    )
+                    modified = true
+                }
+
+                val epochDay = JalaliCalendar.toGregorian(1405, 10, 30).toEpochDay()
+                val existingExam = exams.firstOrNull { it.courseId == course.id }
+                if (existingExam != null) {
+                    val updated = existingExam.copy(
+                        jalaliYear = 1405,
+                        jalaliMonth = 10,
+                        jalaliDay = 30,
+                        gregorianEpochDay = epochDay,
+                        timeMinutes = 8 * 60
+                    )
+                    if (updated != existingExam) {
+                        dao.updateExam(updated)
+                        modified = true
+                    }
+                } else {
+                    dao.insertExam(
+                        ExamEntity(
+                            profileId = profile.id,
+                            courseId = course.id,
+                            jalaliYear = 1405,
+                            jalaliMonth = 10,
+                            jalaliDay = 30,
+                            gregorianEpochDay = epochDay,
+                            timeMinutes = 8 * 60,
+                            seatNumber = "",
+                            location = "",
+                            notes = ""
+                        )
+                    )
+                    modified = true
+                }
+            }
+
+            // 2. مهندسی اینترنت
+            findCourse("773012", "مهندسی اینترنت")?.let { course ->
+                val existingSched = schedules.firstOrNull { it.courseId == course.id }
+                if (existingSched != null) {
+                    val updated = existingSched.copy(
+                        startMinutes = 15 * 60,
+                        endMinutes = 18 * 60
+                    )
+                    if (updated != existingSched) {
+                        dao.updateSchedule(updated)
+                        modified = true
+                    }
+                }
+            }
+
+            // 3. ورزش ۱
+            findCourse("9123", "ورزش ۱")?.let { course ->
+                val existingSched = schedules.firstOrNull { it.courseId == course.id }
+                if (existingSched != null) {
+                    val updated = existingSched.copy(
+                        startMinutes = 8 * 60 + 30,
+                        endMinutes = 10 * 60,
+                        location = "سالن ۱"
+                    )
+                    if (updated != existingSched) {
+                        dao.updateSchedule(updated)
+                        modified = true
+                    }
+                }
+            }
+
+            // 4. طراحی الگوریتم
+            findCourse("773009", "طراحی الگوریتم")?.let { course ->
+                val existingSched = schedules.firstOrNull { it.courseId == course.id }
+                if (existingSched != null) {
+                    val updated = existingSched.copy(
+                        startMinutes = 16 * 60,
+                        endMinutes = 18 * 60
+                    )
+                    if (updated != existingSched) {
+                        dao.updateSchedule(updated)
+                        modified = true
+                    }
+                }
+            }
+        }
+        return modified
+    }
+
+    private fun normalizeCourseTitle(raw: String): String {
+        return com.example.domain.calendar.DigitFormatter.normalizeToEnglishDigits(raw)
+            .replace("ي", "ی")
+            .replace("ك", "ک")
+            .replace("\u200C", " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
     }
 }

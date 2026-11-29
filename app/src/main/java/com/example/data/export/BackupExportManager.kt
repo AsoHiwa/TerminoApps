@@ -429,61 +429,123 @@ class BackupExportManager @Inject constructor(
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(exportDir, "کارنامه_تحصیلی_${profile.id}.pdf")
 
-        val fontRes = when (selectedFont) {
-            AppFont.VAZIRMATN -> R.font.vazirmatn_regular
-            AppFont.IBM_PLEX -> R.font.ibm_plex_sans_arabic_regular
-            AppFont.SAHEL -> R.font.sahel_regular
-            AppFont.SHABNAM -> R.font.shabnam_regular
+        val (regFontRes, boldFontRes) = when (selectedFont) {
+            AppFont.VAZIRMATN -> R.font.vazirmatn_regular to R.font.vazirmatn_bold
+            AppFont.IBM_PLEX -> R.font.ibm_plex_sans_arabic_regular to R.font.ibm_plex_sans_arabic_bold
+            AppFont.SAHEL -> R.font.sahel_regular to R.font.sahel_bold
+            AppFont.SHABNAM -> R.font.shabnam_regular to R.font.shabnam_bold
         }
-        val vazirmatnTypeface = runCatching {
-            ResourcesCompat.getFont(context, fontRes)
+        val regularTypeface = runCatching {
+            ResourcesCompat.getFont(context, regFontRes)
         }.getOrNull() ?: Typeface.DEFAULT
+        val boldTypeface = runCatching {
+            ResourcesCompat.getFont(context, boldFontRes)
+        }.getOrNull() ?: Typeface.create(regularTypeface, Typeface.BOLD)
 
         val pdf = PdfDocument()
         val pageWidth = 595 // A4 points at 72 DPI
         val pageHeight = 842
-        val margin = 36f
-        val contentWidth = pageWidth - margin * 2
+        val margin = 24f
+        val footerReserve = 24f
+        val contentWidth = pageWidth - margin * 2f
 
-        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(vazirmatnTypeface, Typeface.BOLD)
-            textSize = 15f
-            color = Color.parseColor("#184E68")
+        // Official Termino Navy + Warm Gold + Clean Slate palette (print-friendly on white paper)
+        val navyColor = Color.parseColor("#0F172A")
+        val tealAccentColor = Color.parseColor("#0E5A6A")
+        val goldColor = Color.parseColor("#D49B27")
+        val softGoldTint = Color.parseColor("#FEF9EC")
+        val zebraBgColor = Color.parseColor("#F8FAFC")
+        val headerRowBgColor = Color.parseColor("#EDF2F7")
+        val borderColor = Color.parseColor("#CBD5E1")
+
+        val bannerTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = boldTypeface
+            textSize = 13.5f
+            color = Color.WHITE
         }
-        val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(vazirmatnTypeface, Typeface.BOLD)
-            textSize = 11f
-            color = Color.parseColor("#1E293B")
+        val bannerSubPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = regularTypeface
+            textSize = 8.5f
+            color = Color.parseColor("#CBD5E1")
+        }
+        val bannerBadgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = boldTypeface
+            textSize = 9f
+            color = Color.parseColor("#FDE68A")
+        }
+        val sectionTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = boldTypeface
+            textSize = 9.5f
+            color = navyColor
+        }
+        val tableHeaderPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = boldTypeface
+            textSize = 8.5f
+            color = navyColor
         }
         val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = vazirmatnTypeface
-            textSize = 9.5f
+            typeface = regularTypeface
+            textSize = 8.5f
             color = Color.parseColor("#0F172A")
         }
-        val linePaint = Paint().apply {
-            color = Color.parseColor("#CBD5E1")
-            strokeWidth = 1f
+        val bodyBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = boldTypeface
+            textSize = 8.5f
+            color = Color.parseColor("#0F172A")
         }
-        val headerBgPaint = Paint().apply {
-            color = Color.parseColor("#E6F1F5")
+        val mutedPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = regularTypeface
+            textSize = 7.8f
+            color = Color.parseColor("#475569")
+        }
+        val passedGradePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = boldTypeface
+            textSize = 8.5f
+            color = Color.parseColor("#15803D")
+        }
+        val failedGradePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = boldTypeface
+            textSize = 8.5f
+            color = Color.parseColor("#B91C1C")
+        }
+
+        val bannerBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = navyColor
             style = Paint.Style.FILL
         }
-
-        var pageNum = 1
-        var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
-        var canvas = page.canvas
-        var y = margin
-
-        fun newPage() {
-            pdf.finishPage(page)
-            pageNum++
-            page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
-            canvas = page.canvas
-            y = margin
+        val goldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = goldColor
+            style = Paint.Style.FILL
         }
-
-        fun ensureSpace(needed: Float) {
-            if (y + needed > pageHeight - margin) newPage()
+        val cardFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = zebraBgColor
+            style = Paint.Style.FILL
+        }
+        val goldTintFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = softGoldTint
+            style = Paint.Style.FILL
+        }
+        val tableHeaderBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = headerRowBgColor
+            style = Paint.Style.FILL
+        }
+        val zebraPaint = Paint().apply {
+            color = zebraBgColor
+            style = Paint.Style.FILL
+        }
+        val whiteFillPaint = Paint().apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = borderColor
+            style = Paint.Style.STROKE
+            strokeWidth = 0.75f
+        }
+        val goldStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = goldColor
+            style = Paint.Style.STROKE
+            strokeWidth = 1.0f
         }
 
         fun drawRtlText(
@@ -499,6 +561,7 @@ class BackupExportManager @Inject constructor(
                 .obtain(text, 0, text.length, paint, width.toInt().coerceAtLeast(10))
                 .setAlignment(align)
                 .setTextDirection(TextDirectionHeuristics.RTL)
+                .setIncludePad(false)
                 .build()
             c.save()
             c.translate(xLeft, yTop)
@@ -507,110 +570,314 @@ class BackupExportManager @Inject constructor(
             return layout.height.toFloat()
         }
 
-        // Title Header
-        y += drawRtlText(canvas, "کارنامه رسمی تحصیلی دانشجو", titlePaint, margin, contentWidth, y, Layout.Alignment.ALIGN_CENTER)
-        y += 4f
         val todayJalali = JalaliCalendar.formatJalali(JalaliCalendar.toJalali(LocalDate.now()), usePersianDigits)
-        y += drawRtlText(
+        var pageNum = 1
+        var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+        var canvas = page.canvas
+        var y = margin
+
+        fun drawPageFooter(c: Canvas, pNum: Int) {
+            val fy = pageHeight - margin + 4f
+            c.drawLine(margin, fy - 4f, pageWidth - margin, fy - 4f, strokePaint)
+            drawRtlText(
+                c,
+                "گزارش رسمی نرم‌افزار ترمینو (Termino) • تاریخ صدور: $todayJalali",
+                mutedPaint,
+                margin + 70f,
+                contentWidth - 70f,
+                fy
+            )
+            drawRtlText(
+                c,
+                "صفحه ${DigitFormatter.formatNumber(pNum, usePersianDigits)}",
+                mutedPaint,
+                margin,
+                65f,
+                fy,
+                Layout.Alignment.ALIGN_OPPOSITE
+            )
+        }
+
+        fun startNewPage() {
+            drawPageFooter(canvas, pageNum)
+            pdf.finishPage(page)
+            pageNum++
+            page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+            canvas = page.canvas
+            y = margin
+            // Compact continuation header strip on subsequent pages
+            canvas.drawRoundRect(margin, y, pageWidth - margin, y + 20f, 4f, 4f, tableHeaderBgPaint)
+            canvas.drawRect(pageWidth - margin - 3f, y, pageWidth - margin, y + 20f, goldPaint)
+            drawRtlText(
+                canvas,
+                "کارنامه رسمی تحصیلی — ${profile.fullName}",
+                sectionTitlePaint,
+                margin + 8f,
+                contentWidth - 18f,
+                y + 4f
+            )
+            y += 26f
+        }
+
+        fun ensureSpace(needed: Float): Boolean {
+            return if (y + needed > pageHeight - margin - footerReserve) {
+                startNewPage()
+                true
+            } else {
+                false
+            }
+        }
+
+        // ==================== Compact Official Termino Header Banner ====================
+        val bannerH = 48f
+        canvas.drawRoundRect(margin, y, pageWidth - margin, y + bannerH, 8f, 8f, bannerBgPaint)
+        canvas.drawRect(margin, y + bannerH - 3f, pageWidth - margin, y + bannerH, goldPaint)
+
+        drawRtlText(
             canvas,
-            "${profile.university} – ${profile.faculty} | تاریخ صدور: $todayJalali",
-            bodyPaint,
-            margin,
-            contentWidth,
-            y,
-            Layout.Alignment.ALIGN_CENTER
+            "کارنامه رسمی تحصیلی دانشجو",
+            bannerTitlePaint,
+            margin + 150f,
+            contentWidth - 162f,
+            y + 8f
         )
-        y += 10f
+        drawRtlText(
+            canvas,
+            "${profile.university} – ${profile.faculty}",
+            bannerSubPaint,
+            margin + 150f,
+            contentWidth - 162f,
+            y + 27f
+        )
+        drawRtlText(
+            canvas,
+            "Termino | ترمینو",
+            bannerBadgePaint,
+            margin + 10f,
+            135f,
+            y + 10f,
+            Layout.Alignment.ALIGN_OPPOSITE
+        )
+        drawRtlText(
+            canvas,
+            "تاریخ: $todayJalali",
+            bannerSubPaint,
+            margin + 10f,
+            135f,
+            y + 26f,
+            Layout.Alignment.ALIGN_OPPOSITE
+        )
+        y += bannerH + 8f
 
-        // Student Info Box
-        canvas.drawRect(margin, y, pageWidth - margin, y + 54f, headerBgPaint)
-        val infoLine1 = "دانشجو: ${profile.fullName}    شماره دانشجویی: ${DigitFormatter.formatDigits(profile.studentNumber.ifEmpty { "—" }, usePersianDigits)}    نیمسال ورود: ${DigitFormatter.formatDigits(profile.entryTerm, usePersianDigits)}"
-        val infoLine2 = "رشته: ${profile.major} (کد ${DigitFormatter.formatDigits(profile.majorCode, usePersianDigits)}) | مقطع: ${profile.degreeLevel} (${profile.admissionType})"
-        drawRtlText(canvas, infoLine1, bodyPaint, margin + 8f, contentWidth - 16f, y + 6f)
-        drawRtlText(canvas, infoLine2, bodyPaint, margin + 8f, contentWidth - 16f, y + 28f)
-        y += 64f
+        // ==================== Compact 2-Row Student Profile Card ====================
+        val infoCardH = 46f
+        canvas.drawRoundRect(margin, y, pageWidth - margin, y + infoCardH, 6f, 6f, cardFillPaint)
+        canvas.drawRoundRect(margin, y, pageWidth - margin, y + infoCardH, 6f, 6f, strokePaint)
+        val col1W = contentWidth * 0.40f // Rightmost
+        val col2W = contentWidth * 0.34f // Middle
+        val col3W = contentWidth - col1W - col2W // Leftmost
+        val xCol3 = margin
+        val xCol2 = xCol3 + col3W
+        val xCol1 = xCol2 + col2W
 
-        // Per-term Tables
+        // Row 1
+        drawRtlText(canvas, "دانشجو: ${profile.fullName}", bodyBoldPaint, xCol1 + 6f, col1W - 12f, y + 6f)
+        drawRtlText(
+            canvas,
+            "شماره دانشجویی: ${DigitFormatter.formatDigits(profile.studentNumber.ifEmpty { "—" }, usePersianDigits)}",
+            bodyPaint,
+            xCol2 + 6f,
+            col2W - 12f,
+            y + 6f
+        )
+        drawRtlText(
+            canvas,
+            "نیمسال ورود: ${DigitFormatter.formatDigits(profile.entryTerm, usePersianDigits)}",
+            bodyPaint,
+            xCol3 + 6f,
+            col3W - 12f,
+            y + 6f
+        )
+
+        canvas.drawLine(margin + 6f, y + 23f, pageWidth - margin - 6f, y + 23f, strokePaint)
+
+        // Row 2
+        val row2LeftW = contentWidth * 0.42f
+        val row2RightW = contentWidth - row2LeftW
+        drawRtlText(
+            canvas,
+            "رشته: ${profile.major} (${DigitFormatter.formatDigits(profile.majorCode, usePersianDigits)})",
+            bodyPaint,
+            margin + row2LeftW + 6f,
+            row2RightW - 12f,
+            y + 27f
+        )
+        drawRtlText(
+            canvas,
+            "مقطع: ${profile.degreeLevel} • معدل کل: ${DigitFormatter.formatGpa(cumulativeGpa, usePersianDigits)}",
+            bodyBoldPaint,
+            margin + 6f,
+            row2LeftW - 12f,
+            y + 27f
+        )
+        y += infoCardH + 10f
+
+        // ==================== Column Geometry (RTL Right-to-Left) ====================
+        val colCodeW = 52f
+        val colNameW = 228f
+        val colTypeW = 64f
+        val colUnitW = 40f
+        val colGradeW = 58f
+        val colStatusW = contentWidth - colCodeW - colNameW - colTypeW - colUnitW - colGradeW
+
+        val xStatus = margin
+        val xGrade = xStatus + colStatusW
+        val xUnit = xGrade + colGradeW
+        val xType = xUnit + colUnitW
+        val xName = xType + colTypeW
+        val xCode = xName + colNameW
+
+        fun drawTableHeaderRow() {
+            val h = 19f
+            canvas.drawRect(margin, y, pageWidth - margin, y + h, tableHeaderBgPaint)
+            canvas.drawRect(margin, y, pageWidth - margin, y + h, strokePaint)
+            drawRtlText(canvas, "وضعیت", tableHeaderPaint, xStatus + 3f, colStatusW - 6f, y + 4f, Layout.Alignment.ALIGN_CENTER)
+            drawRtlText(canvas, "نمره", tableHeaderPaint, xGrade + 3f, colGradeW - 6f, y + 4f, Layout.Alignment.ALIGN_CENTER)
+            drawRtlText(canvas, "واحد", tableHeaderPaint, xUnit + 3f, colUnitW - 6f, y + 4f, Layout.Alignment.ALIGN_CENTER)
+            drawRtlText(canvas, "نوع", tableHeaderPaint, xType + 3f, colTypeW - 6f, y + 4f, Layout.Alignment.ALIGN_CENTER)
+            drawRtlText(canvas, "نام درس", tableHeaderPaint, xName + 5f, colNameW - 10f, y + 4f)
+            drawRtlText(canvas, "کد", tableHeaderPaint, xCode + 3f, colCodeW - 6f, y + 4f, Layout.Alignment.ALIGN_CENTER)
+
+            for (vx in listOf(xGrade, xUnit, xType, xName, xCode)) {
+                canvas.drawLine(vx, y, vx, y + h, strokePaint)
+            }
+            y += h
+        }
+
+        // ==================== Per-Term Compact Tables ====================
         for (term in terms.sortedBy { it.termNumber }) {
             val termCourses = courses.filter { it.actualTerm == term.termNumber }
             if (termCourses.isEmpty()) continue
             val stats = AcademicCalculator.calculateTermStats(term.termNumber, courses)
 
-            ensureSpace(70f)
+            // Reserve space for term header bar + column header + at least 1 row
+            ensureSpace(64f)
+
+            // Compact Term Title + Term GPA Strip
+            val termStripH = 21f
+            canvas.drawRoundRect(margin, y, pageWidth - margin, y + termStripH, 4f, 4f, goldTintFillPaint)
+            canvas.drawRect(pageWidth - margin - 3.5f, y, pageWidth - margin, y + termStripH, goldPaint)
+            canvas.drawRoundRect(margin, y, pageWidth - margin, y + termStripH, 4f, 4f, strokePaint)
+
             val termTitle = "ترم ${DigitFormatter.formatNumber(term.termNumber, usePersianDigits)}: ${DigitFormatter.formatDigits(term.title, usePersianDigits)}"
-            y += drawRtlText(canvas, termTitle, headerPaint, margin, contentWidth, y)
-            y += 4f
-
-            // Column headers (RTL from right to left)
-            canvas.drawRect(margin, y, pageWidth - margin, y + 20f, headerBgPaint)
-            val colCodeW = 65f
-            val colNameW = 200f
-            val colUnitW = 45f
-            val colGradeW = 60f
-            val colStatusW = contentWidth - colCodeW - colNameW - colUnitW - colGradeW
-
-            val xStatus = margin
-            val xGrade = xStatus + colStatusW
-            val xUnit = xGrade + colGradeW
-            val xName = xUnit + colUnitW
-            val xCode = xName + colNameW
-
-            drawRtlText(canvas, "وضعیت", headerPaint, xStatus + 4f, colStatusW - 8f, y + 3f, Layout.Alignment.ALIGN_CENTER)
-            drawRtlText(canvas, "نمره", headerPaint, xGrade + 4f, colGradeW - 8f, y + 3f, Layout.Alignment.ALIGN_CENTER)
-            drawRtlText(canvas, "واحد", headerPaint, xUnit + 4f, colUnitW - 8f, y + 3f, Layout.Alignment.ALIGN_CENTER)
-            drawRtlText(canvas, "نام درس", headerPaint, xName + 4f, colNameW - 8f, y + 3f)
-            drawRtlText(canvas, "کد", headerPaint, xCode + 4f, colCodeW - 8f, y + 3f, Layout.Alignment.ALIGN_CENTER)
-            y += 22f
-
-            for (course in termCourses) {
-                ensureSpace(22f)
-                drawRtlText(canvas, course.status.titleFa, bodyPaint, xStatus + 4f, colStatusW - 8f, y + 2f, Layout.Alignment.ALIGN_CENTER)
-                val gradeText = DigitFormatter.formatGpa(course.grade, usePersianDigits)
-                drawRtlText(canvas, gradeText, bodyPaint, xGrade + 4f, colGradeW - 8f, y + 2f, Layout.Alignment.ALIGN_CENTER)
-                drawRtlText(canvas, DigitFormatter.formatNumber(course.credits, usePersianDigits), bodyPaint, xUnit + 4f, colUnitW - 8f, y + 2f, Layout.Alignment.ALIGN_CENTER)
-                val rowH = drawRtlText(canvas, course.name, bodyPaint, xName + 4f, colNameW - 8f, y + 2f)
-                drawRtlText(canvas, DigitFormatter.formatDigits(course.courseCode.ifEmpty { "—" }, usePersianDigits), bodyPaint, xCode + 4f, colCodeW - 8f, y + 2f, Layout.Alignment.ALIGN_CENTER)
-                val lineY = y + rowH + 6f
-                canvas.drawLine(margin, lineY, pageWidth - margin, lineY, linePaint)
-                y = lineY + 2f
-            }
-
-            val summaryLine = "جمع واحد ترم: ${DigitFormatter.formatNumber(stats.totalCredits, usePersianDigits)} | " +
+            val termSummary = "واحد: ${DigitFormatter.formatNumber(stats.totalCredits, usePersianDigits)} | " +
                 "گذرانده: ${DigitFormatter.formatNumber(stats.passedCredits, usePersianDigits)} | " +
-                "مشروط: ${DigitFormatter.formatNumber(stats.failedCredits, usePersianDigits)} | " +
                 "معدل ترم: ${DigitFormatter.formatGpa(stats.gpa, usePersianDigits)}" +
                 if (stats.isProbation) " (مشروط)" else ""
-            y += drawRtlText(canvas, summaryLine, headerPaint, margin, contentWidth, y + 2f)
-            y += 12f
+
+            drawRtlText(canvas, termTitle, sectionTitlePaint, margin + 225f, contentWidth - 235f, y + 4.5f)
+            drawRtlText(canvas, termSummary, bodyBoldPaint, margin + 8f, 215f, y + 4.5f, Layout.Alignment.ALIGN_OPPOSITE)
+            y += termStripH + 2f
+
+            drawTableHeaderRow()
+
+            termCourses.forEachIndexed { idx, course ->
+                if (ensureSpace(20f)) {
+                    drawTableHeaderRow()
+                }
+                val rowTop = y
+                // Pre-measure name height cleanly
+                val nameLayout = StaticLayout.Builder
+                    .obtain(course.name, 0, course.name.length, bodyPaint, (colNameW - 10f).toInt().coerceAtLeast(10))
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setTextDirection(TextDirectionHeuristics.RTL)
+                    .setIncludePad(false)
+                    .build()
+                val rowH = maxOf(17f, nameLayout.height + 6f)
+
+                val rowBg = if (idx % 2 == 1) zebraPaint else whiteFillPaint
+                canvas.drawRect(margin, rowTop, pageWidth - margin, rowTop + rowH, rowBg)
+                canvas.drawRect(margin, rowTop, pageWidth - margin, rowTop + rowH, strokePaint)
+
+                val textY = rowTop + (rowH - bodyPaint.textSize) / 2f - 1f
+                val gradePaint = when {
+                    course.grade == null -> bodyPaint
+                    course.grade < 10.0 -> failedGradePaint
+                    course.grade >= 17.0 -> passedGradePaint
+                    else -> bodyBoldPaint
+                }
+                val statusPaint = when (course.status) {
+                    CourseStatus.PASSED -> passedGradePaint
+                    CourseStatus.FAILED -> failedGradePaint
+                    else -> bodyPaint
+                }
+
+                drawRtlText(canvas, course.status.titleFa, statusPaint, xStatus + 3f, colStatusW - 6f, textY, Layout.Alignment.ALIGN_CENTER)
+                drawRtlText(canvas, DigitFormatter.formatGpa(course.grade, usePersianDigits), gradePaint, xGrade + 3f, colGradeW - 6f, textY, Layout.Alignment.ALIGN_CENTER)
+                drawRtlText(canvas, DigitFormatter.formatNumber(course.credits, usePersianDigits), bodyPaint, xUnit + 3f, colUnitW - 6f, textY, Layout.Alignment.ALIGN_CENTER)
+                drawRtlText(canvas, course.type.titleFa, mutedPaint, xType + 3f, colTypeW - 6f, textY, Layout.Alignment.ALIGN_CENTER)
+                canvas.save()
+                canvas.translate(xName + 5f, rowTop + 3f)
+                nameLayout.draw(canvas)
+                canvas.restore()
+                drawRtlText(
+                    canvas,
+                    DigitFormatter.formatDigits(course.courseCode.ifEmpty { "—" }, usePersianDigits),
+                    bodyPaint,
+                    xCode + 3f,
+                    colCodeW - 6f,
+                    textY,
+                    Layout.Alignment.ALIGN_CENTER
+                )
+
+                for (vx in listOf(xGrade, xUnit, xType, xName, xCode)) {
+                    canvas.drawLine(vx, rowTop, vx, rowTop + rowH, strokePaint)
+                }
+                y = rowTop + rowH
+            }
+            y += 9f
         }
 
-        // Grand Summary + Legend + Signature
-        ensureSpace(120f)
+        // ==================== Compact Grand Summary & Signatures ====================
+        ensureSpace(92f)
         val totalCredits = courses.sumOf { it.credits }
         val passedCredits = courses.filter { it.status == CourseStatus.PASSED }.sumOf { it.credits }
         val failedCredits = courses.filter { it.status == CourseStatus.FAILED }.sumOf { it.credits }
         val totalPoints = courses.filter { it.grade != null }.sumOf { (it.grade ?: 0.0) * it.credits }
-        canvas.drawRect(margin, y, pageWidth - margin, y + 48f, headerBgPaint)
-        val grandSummary = "خلاصه کل دوره — جمع واحدها: ${DigitFormatter.formatNumber(totalCredits, usePersianDigits)} | " +
-            "گذرانده: ${DigitFormatter.formatNumber(passedCredits, usePersianDigits)} | " +
-            "مشروط: ${DigitFormatter.formatNumber(failedCredits, usePersianDigits)}"
-        val gpaLine = "معدل کل: ${DigitFormatter.formatGpa(cumulativeGpa, usePersianDigits)} | امتیاز کل: ${DigitFormatter.formatGpa(totalPoints, usePersianDigits)}"
-        drawRtlText(canvas, grandSummary, headerPaint, margin + 8f, contentWidth - 16f, y + 6f)
-        drawRtlText(canvas, gpaLine, headerPaint, margin + 8f, contentWidth - 16f, y + 26f)
-        y += 58f
+
+        val summaryH = 42f
+        canvas.drawRoundRect(margin, y, pageWidth - margin, y + summaryH, 6f, 6f, goldTintFillPaint)
+        canvas.drawRoundRect(margin, y, pageWidth - margin, y + summaryH, 6f, 6f, goldStrokePaint)
+
+        val kpiW = contentWidth / 4f
+        val kpis = listOf(
+            "معدل کل / امتیاز" to "${DigitFormatter.formatGpa(cumulativeGpa, usePersianDigits)} (${DigitFormatter.formatGpa(totalPoints, usePersianDigits)})",
+            "واحد مشروط" to DigitFormatter.formatNumber(failedCredits, usePersianDigits),
+            "واحد گذرانده" to DigitFormatter.formatNumber(passedCredits, usePersianDigits),
+            "جمع کل واحدها" to DigitFormatter.formatNumber(totalCredits, usePersianDigits)
+        )
+        kpis.forEachIndexed { idx, (label, value) ->
+            val kx = margin + idx * kpiW
+            if (idx > 0) {
+                canvas.drawLine(kx, y + 6f, kx, y + summaryH - 6f, strokePaint)
+            }
+            drawRtlText(canvas, label, mutedPaint, kx + 4f, kpiW - 8f, y + 6f, Layout.Alignment.ALIGN_CENTER)
+            drawRtlText(canvas, value, sectionTitlePaint, kx + 4f, kpiW - 8f, y + 21f, Layout.Alignment.ALIGN_CENTER)
+        }
+        y += summaryH + 8f
 
         y += drawRtlText(
             canvas,
-            "راهنمای وضعیت‌ها: گذرانده (نمره ۱۰ به بالا) • مشروط (کمتر از ۱۰) • انتخابی / در حال اخذ • اخذنشده",
-            bodyPaint,
+            "راهنمای وضعیت‌ها: گذرانده (نمره ۱۰ به بالا) • مشروط (زیر ۱۰) • در حال اخذ • اخذنشده",
+            mutedPaint,
             margin,
             contentWidth,
             y
         )
-        y += 18f
+        y += 14f
         drawRtlText(
             canvas,
-            "امضای دانشجو: ....................          مهر و امضای آموزش دانشکده: ....................",
+            "امضای دانشجو: ...........................          مهر و امضای آموزش دانشکده: ...........................",
             bodyPaint,
             margin,
             contentWidth,
@@ -618,6 +885,7 @@ class BackupExportManager @Inject constructor(
             Layout.Alignment.ALIGN_CENTER
         )
 
+        drawPageFooter(canvas, pageNum)
         pdf.finishPage(page)
         FileOutputStream(file).use { out -> pdf.writeTo(out) }
         pdf.close()
