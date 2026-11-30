@@ -47,7 +47,8 @@ data class Course(
     val grade: Double? = null,
     val attemptCount: Int = 0,
     val notes: String = "",
-    val professor: String = ""
+    val professor: String = "",
+    val prerequisites: String = ""
 )
 
 data class CourseAttempt(

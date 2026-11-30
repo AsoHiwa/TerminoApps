@@ -35,7 +35,8 @@ data class SeedCourseSpec(
     val status: CourseStatus,
     val professor: String = "",
     val schedule: SeedScheduleSpec? = null,
-    val exam: SeedExamSpec? = null
+    val exam: SeedExamSpec? = null,
+    val prerequisites: String = ""
 )
 
 object SeedData {
@@ -177,34 +178,43 @@ object SeedData {
 
         // ==================== ترم دوم: ۹ درس، ۱۸ واحد ====================
         SeedCourseSpec("t2_enghelab", "گروه انقلاب اسلامی", CourseType.GENERAL, 2, "", 2, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t2_web_server", "وب سرویس‌دهنده", CourseType.SPECIALIZED, 2, "", 2, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t2_mobile2", "برنامه‌نویسی موبایل ۲", CourseType.SPECIALIZED, 2, "", 2, CourseStatus.NOT_TAKEN),
+        SeedCourseSpec("t2_web_server", "وب سرویس‌دهنده", CourseType.SPECIALIZED, 2, "", 2, CourseStatus.NOT_TAKEN, prerequisites = "برنامه‌نویسی پیشرفته ۲، مهندسی اینترنت"),
+        SeedCourseSpec("t2_mobile2", "برنامه‌نویسی موبایل ۲", CourseType.SPECIALIZED, 2, "", 2, CourseStatus.NOT_TAKEN, prerequisites = "برنامه‌نویسی پیشرفته ۲"),
         SeedCourseSpec("t2_tarikh", "گروه تاریخ اسلامی", CourseType.GENERAL, 2, "", 2, CourseStatus.NOT_TAKEN),
         SeedCourseSpec("t2_os_workshop", "کارگاه سیستم‌عامل", CourseType.SPECIALIZED, 1, "", 2, CourseStatus.NOT_TAKEN),
         SeedCourseSpec("t2_tech_lang", "زبان تخصصی", CourseType.SPECIALIZED, 2, "", 2, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t2_se", "مهندسی نرم‌افزار", CourseType.SPECIALIZED, 2, "", 2, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t2_arch", "معماری کامپیوتر", CourseType.SPECIALIZED, 2, "", 2, CourseStatus.NOT_TAKEN),
+        SeedCourseSpec("t2_se", "مهندسی نرم‌افزار", CourseType.SPECIALIZED, 2, "", 2, CourseStatus.NOT_TAKEN, prerequisites = "برنامه‌نویسی پیشرفته ۲"),
+        SeedCourseSpec("t2_arch", "معماری کامپیوتر", CourseType.SPECIALIZED, 2, "", 2, CourseStatus.NOT_TAKEN, prerequisites = "مدار منطقی"),
         SeedCourseSpec("t2_diff_eq", "معادلات دیفرانسیل", CourseType.BASIC, 3, "", 2, CourseStatus.NOT_TAKEN),
 
         // ==================== ترم سوم: ۸ درس، ۱۸ واحد ====================
-        SeedCourseSpec("t3_web_client", "وب سرویس‌گیرنده", CourseType.SPECIALIZED, 2, "", 3, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t3_game_dev", "بازی‌سازی", CourseType.SPECIALIZED, 3, "", 3, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t3_arch_lab", "آزمایشگاه معماری کامپیوتر", CourseType.SPECIALIZED, 1, "", 3, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t3_sys_analysis", "تحلیل و طراحی سیستم", CourseType.SPECIALIZED, 3, "", 3, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t3_se_lab", "آزمایشگاه مهندسی نرم‌افزار", CourseType.SPECIALIZED, 1, "", 3, CourseStatus.NOT_TAKEN),
+        SeedCourseSpec("t3_web_client", "وب سرویس‌گیرنده", CourseType.SPECIALIZED, 2, "", 3, CourseStatus.NOT_TAKEN, prerequisites = "وب سرویس‌دهنده"),
+        SeedCourseSpec("t3_game_dev", "بازی‌سازی", CourseType.SPECIALIZED, 3, "", 3, CourseStatus.NOT_TAKEN, prerequisites = "برنامه‌نویسی پیشرفته ۲، آزمایشگاه گرافیک"),
+        SeedCourseSpec("t3_arch_lab", "آزمایشگاه معماری کامپیوتر", CourseType.SPECIALIZED, 1, "", 3, CourseStatus.NOT_TAKEN, prerequisites = "معماری کامپیوتر"),
+        SeedCourseSpec("t3_sys_analysis", "تحلیل و طراحی سیستم", CourseType.SPECIALIZED, 3, "", 3, CourseStatus.NOT_TAKEN, prerequisites = "مهندسی نرم‌افزار"),
+        SeedCourseSpec("t3_se_lab", "آزمایشگاه مهندسی نرم‌افزار", CourseType.SPECIALIZED, 1, "", 3, CourseStatus.NOT_TAKEN, prerequisites = "مهندسی نرم‌افزار"),
         SeedCourseSpec("t3_manabe", "گروه منابع اسلامی", CourseType.GENERAL, 2, "", 3, CourseStatus.NOT_TAKEN),
         SeedCourseSpec("t3_elective_1", "درس اختیاری", CourseType.ELECTIVE, 3, "", 3, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t3_data_science", "علم داده‌ها", CourseType.SPECIALIZED, 3, "", 3, CourseStatus.NOT_TAKEN),
+        SeedCourseSpec("t3_data_science", "علم داده‌ها", CourseType.SPECIALIZED, 3, "", 3, CourseStatus.NOT_TAKEN, prerequisites = "آمار و احتمالات، برنامه‌نویسی پیشرفته ۲"),
 
         // ==================== ترم چهارم: ۷ درس، ۱۷ واحد ====================
-        SeedCourseSpec("t4_iot", "اینترنت اشیاء", CourseType.SPECIALIZED, 2, "", 4, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t4_sw_dev", "توسعه نرم‌افزار", CourseType.SPECIALIZED, 2, "", 4, CourseStatus.NOT_TAKEN),
+        SeedCourseSpec("t4_iot", "اینترنت اشیاء", CourseType.SPECIALIZED, 2, "", 4, CourseStatus.NOT_TAKEN, prerequisites = "مهندسی اینترنت، معماری کامپیوتر"),
+        SeedCourseSpec("t4_sw_dev", "توسعه نرم‌افزار", CourseType.SPECIALIZED, 2, "", 4, CourseStatus.NOT_TAKEN, prerequisites = "مهندسی نرم‌افزار، تحلیل و طراحی سیستم"),
         SeedCourseSpec("t4_elective_2", "درس اختیاری", CourseType.ELECTIVE, 3, "", 4, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t4_ml", "یادگیری ماشین", CourseType.SPECIALIZED, 3, "", 4, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t4_net_sec", "امنیت شبکه", CourseType.SPECIALIZED, 2, "", 4, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t4_internship", "کارآموزی", CourseType.SPECIALIZED, 2, "", 4, CourseStatus.NOT_TAKEN),
-        SeedCourseSpec("t4_project", "پروژه", CourseType.SPECIALIZED, 3, "", 4, CourseStatus.NOT_TAKEN)
+        SeedCourseSpec("t4_ml", "یادگیری ماشین", CourseType.SPECIALIZED, 3, "", 4, CourseStatus.NOT_TAKEN, prerequisites = "آمار و احتمالات، علم داده‌ها"),
+        SeedCourseSpec("t4_net_sec", "امنیت شبکه", CourseType.SPECIALIZED, 2, "", 4, CourseStatus.NOT_TAKEN, prerequisites = "مهندسی اینترنت"),
+        SeedCourseSpec("t4_internship", "کارآموزی", CourseType.SPECIALIZED, 2, "", 4, CourseStatus.NOT_TAKEN, prerequisites = "مهندسی نرم‌افزار"),
+        SeedCourseSpec("t4_project", "پروژه", CourseType.SPECIALIZED, 3, "", 4, CourseStatus.NOT_TAKEN, prerequisites = "تحلیل و طراحی سیستم")
     )
+
+    private val defaultPrerequisitesByNormalizedName: Map<String, String> by lazy {
+        curriculumSpecs
+            .filter { it.prerequisites.isNotBlank() }
+            .associate { normalizeCourseTitle(it.name) to it.prerequisites }
+    }
+
+    fun defaultPrerequisitesForCourse(courseName: String): String =
+        defaultPrerequisitesByNormalizedName[normalizeCourseTitle(courseName)].orEmpty()
 
     fun toCourseEntity(spec: SeedCourseSpec, profileId: Long): CourseEntity = CourseEntity(
         profileId = profileId,
@@ -218,7 +228,8 @@ object SeedData {
         grade = null,
         attemptCount = if (spec.status == CourseStatus.IN_PROGRESS) 1 else 0,
         notes = "",
-        professor = spec.professor
+        professor = spec.professor,
+        prerequisites = spec.prerequisites
     )
 
     fun toScheduleEntity(spec: SeedCourseSpec, profileId: Long, courseId: Long): ClassScheduleEntity? {

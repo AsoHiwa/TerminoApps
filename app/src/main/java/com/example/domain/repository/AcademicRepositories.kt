@@ -51,6 +51,13 @@ interface AcademicDataRepository {
     suspend fun deleteExam(exam: ExamInfo)
 
     suspend fun addStudySession(session: StudySession)
+
+    suspend fun applySmartCoursePlan(
+        profileId: Long,
+        offerings: List<com.example.domain.planner.SmartCourseOffering>,
+        targetTermNumber: Int,
+        replaceActiveTermInProgress: Boolean
+    ): Int
 }
 
 interface PreferencesRepository {

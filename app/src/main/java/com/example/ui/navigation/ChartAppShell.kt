@@ -72,6 +72,7 @@ import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.RemainingCoursesScreen
 import com.example.ui.screens.ScheduleScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SmartCourseSelectionScreen
 import com.example.ui.screens.SplashOverlay
 import com.example.ui.screens.StudyTimerScreen
 import com.example.ui.screens.ToolsHubScreen
@@ -92,6 +93,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object StudyTimerRoute
 @Serializable data object SettingsRoute
 @Serializable data object AboutRoute
+@Serializable data object SmartCourseSelectionRoute
 
 private data class TopLevelDestination(
     val route: Any,
@@ -196,6 +198,7 @@ fun ChartAppShell(
             currentDestination?.hasRoute(StudyTimerRoute::class) == true -> "تایمر مطالعه"
             currentDestination?.hasRoute(SettingsRoute::class) == true -> "تنظیمات"
             currentDestination?.hasRoute(AboutRoute::class) == true -> "درباره ترمینو و سازنده"
+            currentDestination?.hasRoute(SmartCourseSelectionRoute::class) == true -> "انتخاب واحد هوشمند"
             else -> "ترمینو (Termino)"
         }
 
@@ -307,7 +310,8 @@ fun ChartAppShell(
                             onNavigateToRemaining = { navController.navigate(RemainingRoute) },
                             onNavigateToExams = { navigateTopLevel(ExamsRoute) },
                             onNavigateToSchedule = { navigateTopLevel(ScheduleRoute) },
-                            onNavigateToStudyTimer = { navController.navigate(StudyTimerRoute) }
+                            onNavigateToStudyTimer = { navController.navigate(StudyTimerRoute) },
+                            onNavigateToSmartCourseSelection = { navController.navigate(SmartCourseSelectionRoute) }
                         )
                     }
                     composable<CurriculumRoute> {
@@ -350,7 +354,8 @@ fun ChartAppShell(
                             onOpenStudyTimer = { navController.navigate(StudyTimerRoute) },
                             onOpenProfiles = { showProfilesSheet = true },
                             onOpenSettings = { navController.navigate(SettingsRoute) },
-                            onOpenAbout = { navController.navigate(AboutRoute) }
+                            onOpenAbout = { navController.navigate(AboutRoute) },
+                            onOpenSmartCourseSelection = { navController.navigate(SmartCourseSelectionRoute) }
                         )
                     }
                     composable<RemainingRoute> {
@@ -399,6 +404,41 @@ fun ChartAppShell(
                     }
                     composable<AboutRoute> {
                         AboutScreen(onShowMessage = viewModel::emitMessage)
+                    }
+                    composable<SmartCourseSelectionRoute> {
+                        val plannerState by viewModel.smartPlannerState.collectAsStateWithLifecycle()
+                        SmartCourseSelectionScreen(
+                            uiState = state,
+                            plannerState = plannerState,
+                            onSyncDefaults = viewModel::syncSmartPlannerDefaultsFromProfile,
+                            onLoadRemainingCourses = viewModel::loadRemainingCurriculumCoursesIntoPlanner,
+                            onUpsertOffering = viewModel::upsertSmartOffering,
+                            onRemoveOffering = viewModel::removeSmartOffering,
+                            onToggleRequired = viewModel::toggleSmartOfferingRequired,
+                            onClearOfferings = viewModel::clearSmartOfferings,
+                            onMinCreditsChange = viewModel::setSmartMinCredits,
+                            onMaxCreditsChange = viewModel::setSmartMaxCredits,
+                            onConflictModeChange = viewModel::setSmartConflictMode,
+                            onEnforcePrerequisitesChange = viewModel::setSmartEnforcePrerequisites,
+                            onTargetTermChange = viewModel::setSmartTargetTerm,
+                            onImportExcelBytes = viewModel::importSmartOfferingsExcel,
+                            onImportPdfBytes = viewModel::importSmartOfferingsPdf,
+                            onImportImageUri = viewModel::importSmartOfferingsImage,
+                            onTogglePreviewRow = viewModel::toggleSmartPreviewRow,
+                            onUpdatePreviewRow = viewModel::updateSmartPreviewRow,
+                            onRemovePreviewRow = viewModel::removeSmartPreviewRow,
+                            onConfirmPreviewImport = viewModel::confirmSmartPreviewImport,
+                            onDismissPreview = viewModel::dismissSmartPreview,
+                            onDismissImportError = viewModel::dismissSmartImportError,
+                            onGeneratePlans = viewModel::generateSmartPlans,
+                            onSelectPlan = viewModel::selectSmartPlan,
+                            onToggleCompareRank = viewModel::toggleComparePlanRank,
+                            onRequestSavePlan = viewModel::requestSaveSmartPlan,
+                            onUpdatePendingReplaceMode = viewModel::updatePendingReplaceMode,
+                            onConfirmApplyPlan = viewModel::confirmApplySmartPlan,
+                            onDismissPendingSavePlan = viewModel::dismissPendingSavePlan,
+                            onShowMessage = viewModel::emitMessage
+                        )
                     }
                 }
             }

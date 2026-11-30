@@ -117,7 +117,9 @@ object WidgetDataLoader {
             appContext,
             AcademicDatabase::class.java,
             "chart_tahsili.db"
-        ).build()
+        )
+            .addMigrations(AcademicDatabase.MIGRATION_1_2)
+            .build()
         return try {
             block(fallbackDb.academicDao(), SettingsDataStore(appContext))
         } finally {

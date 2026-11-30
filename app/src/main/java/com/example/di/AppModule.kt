@@ -27,7 +27,9 @@ object AppModule {
             context,
             AcademicDatabase::class.java,
             "chart_tahsili.db"
-        ).build()
+        )
+            .addMigrations(AcademicDatabase.MIGRATION_1_2)
+            .build()
     }
 
     @Provides

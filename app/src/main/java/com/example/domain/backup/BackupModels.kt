@@ -61,6 +61,7 @@ data class BackupCourse(
     val attemptCount: Int = 0,
     val notes: String = "",
     val professor: String = "",
+    val prerequisites: String = "",
     val attempts: List<BackupAttempt> = emptyList(),
     val schedules: List<BackupSchedule> = emptyList(),
     val exams: List<BackupExam> = emptyList()

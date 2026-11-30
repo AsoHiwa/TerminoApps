@@ -55,9 +55,9 @@ class TerminoUpgradesTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `version bumped to 1_0_2 and versionCode 3`() {
-        assertEquals("1.0.2", BuildConfig.VERSION_NAME)
-        assertEquals(3, BuildConfig.VERSION_CODE)
+    fun `version bumped to 1_1_0 and versionCode 4`() {
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals(4, BuildConfig.VERSION_CODE)
         assertEquals("com.aistudio.unichart.rmkxpq", BuildConfig.APPLICATION_ID)
     }
 

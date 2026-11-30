@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.example.data.local.entity.ClassScheduleEntity
 import com.example.data.local.entity.CourseAttemptEntity
@@ -13,6 +14,9 @@ import com.example.data.local.entity.ExamEntity
 import com.example.data.local.entity.StudentProfileEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TermEntity
+import com.example.domain.excel.ExcelImportParser
+import com.example.domain.model.CourseStatus
+import com.example.domain.planner.SmartCourseOffering
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -101,6 +105,9 @@ interface AcademicDao {
     @Delete
     suspend fun deleteSchedule(schedule: ClassScheduleEntity)
 
+    @Query("DELETE FROM class_schedules WHERE courseId = :courseId")
+    suspend fun deleteSchedulesForCourse(courseId: Long)
+
     // Exams
     @Query("SELECT * FROM exams WHERE profileId = :profileId")
     fun observeExams(profileId: Long): Flow<List<ExamEntity>>
@@ -136,4 +143,123 @@ interface AcademicDao {
     // Bulk Wipe for Restore
     @Query("DELETE FROM student_profiles")
     suspend fun deleteAllProfiles()
+
+    @Transaction
+    suspend fun applySmartCoursePlan(
+        profileId: Long,
+        offerings: List<SmartCourseOffering>,
+        targetTermNumber: Int,
+        replaceActiveTermInProgress: Boolean
+    ): Int {
+        val termNum = targetTermNumber.coerceIn(1, 4)
+        val existingCourses = getCourses(profileId)
+        val byId = existingCourses.associateBy { it.id }
+        val byCode = existingCourses.filter { it.courseCode.isNotBlank() }
+            .associateBy { ExcelImportParser.normalizeText(it.courseCode) }
+        val byName = existingCourses.associateBy { ExcelImportParser.normalizeText(it.name) }
+
+        val resolvedCourseIds = mutableSetOf<Long>()
+        var appliedCount = 0
+
+        for (offer in offerings) {
+            val normCode = ExcelImportParser.normalizeText(offer.courseCode)
+            val normName = offer.normalizedCourseKey
+            val match = offer.matchedCourseId?.let { byId[it] }
+                ?: (normCode.takeIf { it.isNotEmpty() }?.let { byCode[it] })
+                ?: byName[normName]
+
+            val prereqStr = offer.prerequisites.joinToString("، ")
+            val courseId = if (match != null) {
+                val updated = match.copy(
+                    courseCode = match.courseCode.ifBlank { offer.courseCode },
+                    status = CourseStatus.IN_PROGRESS,
+                    actualTerm = termNum,
+                    grade = null,
+                    attemptCount = if (match.attemptCount == 0) 1 else match.attemptCount,
+                    professor = offer.instructor.ifBlank { match.professor },
+                    prerequisites = match.prerequisites.ifBlank { prereqStr }
+                )
+                updateCourse(updated)
+                match.id
+            } else {
+                insertCourse(
+                    CourseEntity(
+                        profileId = profileId,
+                        courseCode = offer.courseCode,
+                        name = offer.courseName,
+                        type = offer.type,
+                        credits = offer.credits.coerceIn(1, 6),
+                        recommendedTerm = offer.recommendedTerm.coerceIn(1, 4),
+                        actualTerm = termNum,
+                        status = CourseStatus.IN_PROGRESS,
+                        grade = null,
+                        attemptCount = 1,
+                        professor = offer.instructor,
+                        prerequisites = prereqStr
+                    )
+                )
+            }
+            resolvedCourseIds += courseId
+
+            // Replace schedules & exams cleanly for this chosen course without duplicating entries
+            deleteSchedulesForCourse(courseId)
+            for (sess in offer.sessions.filter { it.isValid }) {
+                insertSchedule(
+                    ClassScheduleEntity(
+                        profileId = profileId,
+                        courseId = courseId,
+                        dayOfWeek = sess.dayOfWeek,
+                        startMinutes = sess.startMinutes,
+                        endMinutes = sess.endMinutes,
+                        location = sess.location,
+                        instructor = sess.instructor.ifBlank { offer.instructor },
+                        weekParity = sess.weekParity
+                    )
+                )
+            }
+
+            offer.exam?.let { ex ->
+                if (ex.hasDate || ex.timeMinutes != null || ex.location.isNotBlank() || ex.seatNumber.isNotBlank()) {
+                    deleteExamsForCourse(courseId)
+                    val epochDay = ex.resolvedEpochDay
+                    val jalaliDate = if (ex.jalaliYear != null && ex.jalaliMonth != null && ex.jalaliDay != null) {
+                        Triple(ex.jalaliYear, ex.jalaliMonth, ex.jalaliDay)
+                    } else if (epochDay != null) {
+                        val j = com.example.domain.calendar.JalaliCalendar.toJalali(java.time.LocalDate.ofEpochDay(epochDay))
+                        Triple(j.year, j.month, j.day)
+                    } else null
+
+                    insertExam(
+                        ExamEntity(
+                            profileId = profileId,
+                            courseId = courseId,
+                            jalaliYear = jalaliDate?.first,
+                            jalaliMonth = jalaliDate?.second,
+                            jalaliDay = jalaliDate?.third,
+                            gregorianEpochDay = epochDay,
+                            timeMinutes = ex.timeMinutes,
+                            seatNumber = ex.seatNumber,
+                            location = ex.location
+                        )
+                    )
+                }
+            }
+            appliedCount++
+        }
+
+        if (replaceActiveTermInProgress) {
+            for (existing in existingCourses) {
+                if (existing.status == CourseStatus.IN_PROGRESS &&
+                    existing.actualTerm == termNum &&
+                    existing.id !in resolvedCourseIds
+                ) {
+                    deleteSchedulesForCourse(existing.id)
+                    deleteExamsForCourse(existing.id)
+                    updateCourse(existing.copy(status = CourseStatus.NOT_TAKEN, grade = null))
+                }
+            }
+        }
+
+        return appliedCount
+    }
 }

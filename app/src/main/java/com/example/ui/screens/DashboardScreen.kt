@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -96,7 +97,8 @@ fun DashboardScreen(
     onNavigateToRemaining: () -> Unit,
     onNavigateToExams: () -> Unit,
     onNavigateToSchedule: () -> Unit = {},
-    onNavigateToStudyTimer: () -> Unit
+    onNavigateToStudyTimer: () -> Unit,
+    onNavigateToSmartCourseSelection: () -> Unit = {}
 ) {
     val isDark = LocalIsDarkTheme.current
     val summary = state.dashboardSummary ?: return
@@ -433,6 +435,77 @@ fun DashboardScreen(
                     onClick = onNavigateToStudyTimer,
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+
+        // 3b. Smart Course Selection Glassmorphic Shortcut Banner
+        item {
+            val smartBannerGradient = if (isDark) {
+                listOf(
+                    Color(0xFF1A2233).copy(alpha = 0.92f),
+                    Color(0xFF28200D).copy(alpha = 0.86f)
+                )
+            } else {
+                listOf(
+                    Color(0xFF0B4D5C).copy(alpha = 0.11f),
+                    Color(0xFF0E7490).copy(alpha = 0.16f)
+                )
+            }
+            Card(
+                onClick = onNavigateToSmartCourseSelection,
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                border = BorderStroke(
+                    width = 1.15.dp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.52f else 0.38f)
+                ),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("dashboard_smart_course_selection")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(smartBannerGradient))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = "انتخاب واحد هوشمند",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "انتخاب واحد هوشمند",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "چیدمان بدون تداخل کلاس و امتحان با کمترین روز حضور",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
 

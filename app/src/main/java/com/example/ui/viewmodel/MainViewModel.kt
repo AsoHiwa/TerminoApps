@@ -27,6 +27,16 @@ import com.example.domain.model.StudentProfile
 import com.example.domain.model.StudySession
 import com.example.domain.model.TermInfo
 import com.example.domain.model.ThemeMode
+import com.example.domain.planner.ConflictCheckMode
+import com.example.domain.planner.ParsedSmartOfferingRow
+import com.example.domain.planner.SmartCourseOffering
+import com.example.domain.planner.SmartCoursePlanner
+import com.example.domain.planner.SmartExamSpec
+import com.example.domain.planner.SmartOfferingParseResult
+import com.example.domain.planner.SmartPlanRequest
+import com.example.domain.planner.SmartPlanResult
+import com.example.domain.planner.SmartSchedulePlan
+import com.example.domain.planner.SmartSessionSpec
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,6 +67,30 @@ data class ExcelImportUiState(
     val detectedColumnsSummary: String,
     val sourceType: ImportSourceType = ImportSourceType.EXCEL,
     val updateExistingDuplicates: Boolean = false
+)
+
+data class SmartOfferingPreviewUiState(
+    val rows: List<ParsedSmartOfferingRow>,
+    val summary: String,
+    val sourceType: ImportSourceType
+)
+
+data class SmartPlannerUiState(
+    val offerings: List<SmartCourseOffering> = emptyList(),
+    val minCredits: Int = 12,
+    val maxCredits: Int = 20,
+    val conflictMode: ConflictCheckMode = ConflictCheckMode.CLASS_AND_EXAM,
+    val enforcePrerequisites: Boolean = true,
+    val targetTermNumber: Int = 1,
+    val planResult: SmartPlanResult? = null,
+    val selectedPlanRank: Int? = null,
+    val compareRanks: List<Int> = emptyList(),
+    val pendingSavePlan: SmartSchedulePlan? = null,
+    val pendingDbConflicts: List<String> = emptyList(),
+    val pendingReplaceActiveTerm: Boolean = false,
+    val isParsingFile: Boolean = false,
+    val importPreview: SmartOfferingPreviewUiState? = null,
+    val importError: String? = null
 )
 
 data class MainUiState(
@@ -95,11 +129,13 @@ class MainViewModel @Inject constructor(
     private val _excelPreviewState = MutableStateFlow<ExcelImportUiState?>(null)
     private val _excelErrorMessage = MutableStateFlow<String?>(null)
     private val _isDocumentImporting = MutableStateFlow(false)
+    private val _smartPlannerState = MutableStateFlow(SmartPlannerUiState())
 
     val isAppUnlocked: StateFlow<Boolean> = unlockedFlow
     val excelPreviewState: StateFlow<ExcelImportUiState?> = _excelPreviewState.asStateFlow()
     val excelErrorMessage: StateFlow<String?> = _excelErrorMessage.asStateFlow()
     val isDocumentImporting: StateFlow<Boolean> = _isDocumentImporting.asStateFlow()
+    val smartPlannerState: StateFlow<SmartPlannerUiState> = _smartPlannerState.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -683,6 +719,349 @@ class MainViewModel @Inject constructor(
 
     fun dismissExcelError() {
         _excelErrorMessage.value = null
+    }
+
+    // ==================== Smart Course Selection («انتخاب واحد هوشمند») ====================
+
+    fun syncSmartPlannerDefaultsFromProfile() {
+        val state = uiState.value
+        val curTerm = state.activeProfile.currentTermNumber.coerceIn(1, 4)
+        val maxCred = state.activeProfile.maxCreditsLimit.coerceIn(12, 24)
+        _smartPlannerState.value = _smartPlannerState.value.copy(
+            targetTermNumber = curTerm,
+            maxCredits = maxCred
+        )
+    }
+
+    fun loadRemainingCurriculumCoursesIntoPlanner() {
+        val state = uiState.value
+        val existingByCourseIdSched = state.schedules.groupBy { it.courseId }
+        val existingByCourseIdExam = state.exams.groupBy { it.courseId }
+        val countFailed = state.activeProfile.countFailedInRemaining
+
+        val candidates = state.courses.filter { c ->
+            when (c.status) {
+                CourseStatus.PASSED -> false
+                CourseStatus.FAILED -> countFailed
+                CourseStatus.NOT_TAKEN, CourseStatus.IN_PROGRESS -> true
+            }
+        }
+
+        val currentIds = _smartPlannerState.value.offerings.mapNotNull { it.matchedCourseId }.toSet()
+        val added = candidates
+            .filter { it.id !in currentIds }
+            .map { course ->
+                val scheds = existingByCourseIdSched[course.id].orEmpty().map { s ->
+                    SmartSessionSpec(
+                        dayOfWeek = s.dayOfWeek,
+                        startMinutes = s.startMinutes,
+                        endMinutes = s.endMinutes,
+                        weekParity = s.weekParity,
+                        location = s.location,
+                        instructor = s.instructor.ifBlank { course.professor }
+                    )
+                }
+                val ex = existingByCourseIdExam[course.id].orEmpty().firstOrNull()?.let { e ->
+                    SmartExamSpec(
+                        jalaliYear = e.jalaliYear,
+                        jalaliMonth = e.jalaliMonth,
+                        jalaliDay = e.jalaliDay,
+                        gregorianEpochDay = e.gregorianEpochDay,
+                        timeMinutes = e.timeMinutes,
+                        location = e.location,
+                        seatNumber = e.seatNumber
+                    )
+                }
+                SmartCourseOffering(
+                    id = "course_${course.id}_${System.nanoTime()}",
+                    matchedCourseId = course.id,
+                    courseCode = course.courseCode,
+                    courseName = course.name,
+                    credits = course.credits,
+                    type = course.type,
+                    recommendedTerm = course.recommendedTerm,
+                    prerequisites = SmartCoursePlanner.effectivePrerequisites(course),
+                    sessions = scheds,
+                    exam = ex,
+                    instructor = course.professor,
+                    sourceType = null
+                )
+            }
+
+        if (added.isEmpty()) {
+            emitMessage("همه دروس باقیمانده قبلاً به فهرست انتخاب واحد اضافه شده‌اند")
+            return
+        }
+
+        _smartPlannerState.value = _smartPlannerState.value.copy(
+            offerings = _smartPlannerState.value.offerings + added,
+            planResult = null
+        )
+        emitMessage("${added.size} درس باقیمانده از چارت پروفایل فعلی بارگذاری شد")
+    }
+
+    fun upsertSmartOffering(offering: SmartCourseOffering) {
+        val current = _smartPlannerState.value.offerings
+        val idx = current.indexOfFirst { it.id == offering.id }
+        val updated = if (idx >= 0) {
+            current.toMutableList().apply { set(idx, offering) }
+        } else {
+            current + offering
+        }
+        _smartPlannerState.value = _smartPlannerState.value.copy(
+            offerings = updated,
+            planResult = null
+        )
+    }
+
+    fun removeSmartOffering(offeringId: String) {
+        _smartPlannerState.value = _smartPlannerState.value.copy(
+            offerings = _smartPlannerState.value.offerings.filterNot { it.id == offeringId },
+            planResult = null
+        )
+    }
+
+    fun toggleSmartOfferingRequired(offeringId: String) {
+        _smartPlannerState.value = _smartPlannerState.value.copy(
+            offerings = _smartPlannerState.value.offerings.map {
+                if (it.id == offeringId) it.copy(isRequiredInPlan = !it.isRequiredInPlan) else it
+            },
+            planResult = null
+        )
+    }
+
+    fun clearSmartOfferings() {
+        _smartPlannerState.value = _smartPlannerState.value.copy(
+            offerings = emptyList(),
+            planResult = null,
+            selectedPlanRank = null,
+            compareRanks = emptyList()
+        )
+    }
+
+    fun setSmartMinCredits(value: Int) {
+        val minV = value.coerceIn(1, 24)
+        val cur = _smartPlannerState.value
+        _smartPlannerState.value = cur.copy(
+            minCredits = minV,
+            maxCredits = cur.maxCredits.coerceAtLeast(minV),
+            planResult = null
+        )
+    }
+
+    fun setSmartMaxCredits(value: Int) {
+        val maxV = value.coerceIn(1, 24)
+        val cur = _smartPlannerState.value
+        _smartPlannerState.value = cur.copy(
+            maxCredits = maxV,
+            minCredits = cur.minCredits.coerceAtMost(maxV),
+            planResult = null
+        )
+    }
+
+    fun setSmartConflictMode(mode: ConflictCheckMode) {
+        _smartPlannerState.value = _smartPlannerState.value.copy(conflictMode = mode, planResult = null)
+    }
+
+    fun setSmartEnforcePrerequisites(enabled: Boolean) {
+        _smartPlannerState.value = _smartPlannerState.value.copy(enforcePrerequisites = enabled, planResult = null)
+    }
+
+    fun setSmartTargetTerm(termNumber: Int) {
+        _smartPlannerState.value = _smartPlannerState.value.copy(targetTermNumber = termNumber.coerceIn(1, 4))
+    }
+
+    fun importSmartOfferingsExcel(bytes: ByteArray) {
+        viewModelScope.launch {
+            _smartPlannerState.value = _smartPlannerState.value.copy(isParsingFile = true, importError = null)
+            val result = withContext(Dispatchers.IO) { backupExportManager.parseSmartOfferingsExcel(bytes) }
+            handleSmartImportResult(result, ImportSourceType.EXCEL)
+        }
+    }
+
+    fun importSmartOfferingsPdf(pdfBytes: ByteArray) {
+        viewModelScope.launch {
+            _smartPlannerState.value = _smartPlannerState.value.copy(isParsingFile = true, importError = null)
+            val result = withContext(Dispatchers.IO) { backupExportManager.parseSmartOfferingsPdf(pdfBytes) }
+            handleSmartImportResult(result, ImportSourceType.PDF)
+        }
+    }
+
+    fun importSmartOfferingsImage(imageUri: Uri) {
+        viewModelScope.launch {
+            _smartPlannerState.value = _smartPlannerState.value.copy(isParsingFile = true, importError = null)
+            val result = withContext(Dispatchers.IO) { backupExportManager.parseSmartOfferingsImage(imageUri) }
+            handleSmartImportResult(result, ImportSourceType.IMAGE)
+        }
+    }
+
+    private fun handleSmartImportResult(res: SmartOfferingParseResult, sourceType: ImportSourceType) {
+        when (res) {
+            is SmartOfferingParseResult.Success -> {
+                _smartPlannerState.value = _smartPlannerState.value.copy(
+                    isParsingFile = false,
+                    importPreview = SmartOfferingPreviewUiState(
+                        rows = res.rows,
+                        summary = res.summary,
+                        sourceType = sourceType
+                    )
+                )
+            }
+            is SmartOfferingParseResult.Failure -> {
+                _smartPlannerState.value = _smartPlannerState.value.copy(
+                    isParsingFile = false,
+                    importError = res.errorMessage
+                )
+            }
+        }
+    }
+
+    fun toggleSmartPreviewRow(index: Int) {
+        val prev = _smartPlannerState.value.importPreview ?: return
+        val updated = prev.rows.mapIndexed { i, r -> if (i == index) r.copy(isSelected = !r.isSelected) else r }
+        _smartPlannerState.value = _smartPlannerState.value.copy(importPreview = prev.copy(rows = updated))
+    }
+
+    fun updateSmartPreviewRow(index: Int, updatedRow: ParsedSmartOfferingRow) {
+        val prev = _smartPlannerState.value.importPreview ?: return
+        val updated = prev.rows.mapIndexed { i, r -> if (i == index) updatedRow else r }
+        _smartPlannerState.value = _smartPlannerState.value.copy(importPreview = prev.copy(rows = updated))
+    }
+
+    fun removeSmartPreviewRow(index: Int) {
+        val prev = _smartPlannerState.value.importPreview ?: return
+        val updated = prev.rows.filterIndexed { i, _ -> i != index }
+        _smartPlannerState.value = _smartPlannerState.value.copy(
+            importPreview = if (updated.isEmpty()) null else prev.copy(rows = updated)
+        )
+    }
+
+    fun confirmSmartPreviewImport() {
+        val prev = _smartPlannerState.value.importPreview ?: return
+        val existingCourses = uiState.value.courses
+        val newOfferings = prev.rows
+            .filter { it.isSelected && it.isValidCandidate }
+            .map { it.toSmartCourseOffering(existingCourses, prev.sourceType) }
+
+        if (newOfferings.isEmpty()) {
+            emitMessage("هیچ ارائه معتبری برای افزودن انتخاب نشده بود", isError = true)
+            return
+        }
+        _smartPlannerState.value = _smartPlannerState.value.copy(
+            offerings = _smartPlannerState.value.offerings + newOfferings,
+            importPreview = null,
+            planResult = null
+        )
+        emitMessage("${newOfferings.size} ارائه درسی به فهرست انتخاب واحد اضافه شد")
+    }
+
+    fun dismissSmartPreview() {
+        _smartPlannerState.value = _smartPlannerState.value.copy(importPreview = null)
+    }
+
+    fun dismissSmartImportError() {
+        _smartPlannerState.value = _smartPlannerState.value.copy(importError = null)
+    }
+
+    fun generateSmartPlans() {
+        val state = uiState.value
+        val planner = _smartPlannerState.value
+        val result = SmartCoursePlanner.generatePlans(
+            SmartPlanRequest(
+                candidates = planner.offerings,
+                minCredits = planner.minCredits,
+                maxCredits = planner.maxCredits,
+                mode = planner.conflictMode,
+                passedCourses = state.courses,
+                enforcePrerequisites = planner.enforcePrerequisites
+            )
+        )
+        val firstRank = (result as? SmartPlanResult.Success)?.plans?.firstOrNull()?.rank
+        _smartPlannerState.value = planner.copy(
+            planResult = result,
+            selectedPlanRank = firstRank,
+            compareRanks = emptyList()
+        )
+    }
+
+    fun selectSmartPlan(rank: Int) {
+        _smartPlannerState.value = _smartPlannerState.value.copy(selectedPlanRank = rank)
+    }
+
+    fun toggleComparePlanRank(rank: Int) {
+        val current = _smartPlannerState.value.compareRanks
+        val next = when {
+            rank in current -> current.filterNot { it == rank }
+            current.size >= 2 -> listOf(current.last(), rank)
+            else -> current + rank
+        }
+        _smartPlannerState.value = _smartPlannerState.value.copy(compareRanks = next)
+    }
+
+    fun requestSaveSmartPlan(plan: SmartSchedulePlan, replaceActiveTerm: Boolean) {
+        val state = uiState.value
+        val targetTerm = _smartPlannerState.value.targetTermNumber
+        val conflicts = SmartCoursePlanner.checkConflictsWithExistingDb(
+            plan = plan,
+            existingCourses = state.courses,
+            existingSchedules = state.schedules,
+            existingExams = state.exams,
+            replaceActiveTermSchedules = replaceActiveTerm,
+            activeTermNumber = targetTerm
+        )
+        _smartPlannerState.value = _smartPlannerState.value.copy(
+            pendingSavePlan = plan,
+            pendingDbConflicts = conflicts,
+            pendingReplaceActiveTerm = replaceActiveTerm
+        )
+    }
+
+    fun updatePendingReplaceMode(replaceActiveTerm: Boolean) {
+        val plan = _smartPlannerState.value.pendingSavePlan ?: return
+        val state = uiState.value
+        val targetTerm = _smartPlannerState.value.targetTermNumber
+        val conflicts = SmartCoursePlanner.checkConflictsWithExistingDb(
+            plan = plan,
+            existingCourses = state.courses,
+            existingSchedules = state.schedules,
+            existingExams = state.exams,
+            replaceActiveTermSchedules = replaceActiveTerm,
+            activeTermNumber = targetTerm
+        )
+        _smartPlannerState.value = _smartPlannerState.value.copy(
+            pendingReplaceActiveTerm = replaceActiveTerm,
+            pendingDbConflicts = conflicts
+        )
+    }
+
+    fun confirmApplySmartPlan() {
+        val planner = _smartPlannerState.value
+        val plan = planner.pendingSavePlan ?: return
+        val profileId = uiState.value.activeProfile.id
+        viewModelScope.launch {
+            val count = repository.applySmartCoursePlan(
+                profileId = profileId,
+                offerings = plan.offerings,
+                targetTermNumber = planner.targetTermNumber,
+                replaceActiveTermInProgress = planner.pendingReplaceActiveTerm
+            )
+            _smartPlannerState.value = _smartPlannerState.value.copy(
+                pendingSavePlan = null,
+                pendingDbConflicts = emptyList()
+            )
+            _events.emit(
+                UiEvent.ShowMessage(
+                    "انتخاب واحد هوشمند با موفقیت ثبت شد ($count درس در ترم ${planner.targetTermNumber})"
+                )
+            )
+        }
+    }
+
+    fun dismissPendingSavePlan() {
+        _smartPlannerState.value = _smartPlannerState.value.copy(
+            pendingSavePlan = null,
+            pendingDbConflicts = emptyList()
+        )
     }
 
     private data class ProfileBundle(

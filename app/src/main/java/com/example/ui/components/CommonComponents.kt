@@ -341,6 +341,7 @@ fun CourseEditorDialog(
     var selectedTerm by remember { mutableIntStateOf(initialCourse?.actualTerm ?: defaultTerm) }
     var selectedStatus by remember { mutableStateOf(initialCourse?.status ?: CourseStatus.NOT_TAKEN) }
     var professor by remember { mutableStateOf(initialCourse?.professor ?: "") }
+    var prerequisites by remember { mutableStateOf(initialCourse?.prerequisites ?: "") }
     var notes by remember { mutableStateOf(initialCourse?.notes ?: "") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -416,6 +417,13 @@ fun CourseEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    value = prerequisites,
+                    onValueChange = { prerequisites = it },
+                    label = { Text("پیش‌نیازها (با کاما یا خط تیره جدا کنید)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text("یادداشت درس") },
@@ -450,6 +458,7 @@ fun CourseEditorDialog(
                         actualTerm = selectedTerm,
                         status = selectedStatus,
                         professor = professor.trim(),
+                        prerequisites = prerequisites.trim(),
                         notes = notes.trim(),
                         grade = if (selectedStatus == CourseStatus.NOT_TAKEN || selectedStatus == CourseStatus.IN_PROGRESS) {
                             null

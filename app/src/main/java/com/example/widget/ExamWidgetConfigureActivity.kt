@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,15 +31,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,17 +62,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.example.data.local.preferences.SettingsDataStore
+import com.example.domain.calendar.DigitFormatter
 import com.example.domain.model.AppFont
 import com.example.domain.model.ThemeMode
 import com.example.ui.theme.ChartTahsiliTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 class ExamWidgetConfigureActivity : ComponentActivity() {
 
@@ -86,6 +95,8 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
         setContent {
             var selectedFont by remember { mutableStateOf(AppFont.VAZIRMATN) }
             var selectedCount by remember { mutableIntStateOf(ExamCountdownWidget.DEFAULT_DISPLAY_COUNT) }
+            var fontSizeLevel by remember { mutableStateOf(WidgetFontSizeLevel.MEDIUM) }
+            var opacityPercent by remember { mutableIntStateOf(WidgetAppearancePrefs.DEFAULT_OPACITY_PERCENT) }
             var isSaving by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
 
@@ -104,6 +115,9 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
                         )
                         selectedCount = (prefs[ExamCountdownWidget.KEY_EXAM_DISPLAY_COUNT]
                             ?: ExamCountdownWidget.DEFAULT_DISPLAY_COUNT).coerceIn(1, 2)
+                        val appearance = WidgetAppearancePrefs.fromPreferences(prefs)
+                        fontSizeLevel = appearance.fontSizeLevel
+                        opacityPercent = appearance.bgOpacityPercent
                     }
                 }
             }
@@ -124,15 +138,23 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
                         if (isSaving) return@ExamWidgetConfigureScreen
                         isSaving = true
                         scope.launch {
-                            saveSelectionAndFinish(selectedCount)
+                            saveSelectionAndFinish(selectedCount, fontSizeLevel, opacityPercent)
                         }
-                    }
+                    },
+                    fontSizeLevel = fontSizeLevel,
+                    opacityPercent = opacityPercent,
+                    onSelectFontSize = { fontSizeLevel = it },
+                    onOpacityChange = { opacityPercent = it }
                 )
             }
         }
     }
 
-    private suspend fun saveSelectionAndFinish(count: Int) {
+    private suspend fun saveSelectionAndFinish(
+        count: Int,
+        fontSizeLevel: WidgetFontSizeLevel,
+        opacityPercent: Int
+    ) {
         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             runCatching {
                 val manager = GlanceAppWidgetManager(this)
@@ -144,6 +166,11 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
                 ) { prefs ->
                     prefs.toMutablePreferences().apply {
                         this[ExamCountdownWidget.KEY_EXAM_DISPLAY_COUNT] = count.coerceIn(1, 2)
+                        this[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
+                        this[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
+                            WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
+                            WidgetAppearancePrefs.MAX_OPACITY_PERCENT
+                        )
                     }
                 }
                 ExamCountdownWidget().update(this, glanceId)
@@ -165,8 +192,14 @@ fun ExamWidgetConfigureScreen(
     isSaving: Boolean,
     onSelectCount: (Int) -> Unit,
     onCancel: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    fontSizeLevel: WidgetFontSizeLevel = WidgetFontSizeLevel.MEDIUM,
+    opacityPercent: Int = WidgetAppearancePrefs.DEFAULT_OPACITY_PERCENT,
+    onSelectFontSize: (WidgetFontSizeLevel) -> Unit = {},
+    onOpacityChange: (Int) -> Unit = {}
 ) {
+    val alphaFactor = opacityPercent.coerceIn(35, 100) / 100f
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing
@@ -221,7 +254,7 @@ fun ExamWidgetConfigureScreen(
                             color = Color.White
                         )
                         Text(
-                            text = "تعداد آزمون‌های قابل نمایش در ویجت صفحه اصلی را انتخاب کنید",
+                            text = "تعداد آزمون‌ها، اندازه فونت و شفافیت پس‌زمینه را تنظیم کنید",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFF3E8FF)
                         )
@@ -249,26 +282,57 @@ fun ExamWidgetConfigureScreen(
                 onClick = { onSelectCount(2) }
             )
 
-            // Mini Live Preview
+            // Font size & Background transparency controls
+            WidgetAppearanceConfigSection(
+                fontSizeLevel = fontSizeLevel,
+                opacityPercent = opacityPercent,
+                onSelectFontSize = onSelectFontSize,
+                onOpacityChange = onOpacityChange
+            )
+
+            // Live Preview reflecting selected font scale & background opacity
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                border = BorderStroke(1.dp, Color(0x88FB923C)),
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xFFE85D1A).copy(alpha = alphaFactor),
+                                    Color(0xFFA2246F).copy(alpha = alphaFactor),
+                                    Color(0xFF1F0B3F).copy(alpha = alphaFactor)
+                                )
+                            )
+                        )
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "پیش‌نمایش چیدمان ویجت",
+                        text = "پیش‌نمایش زنده ویجت",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = Color(0xFFFFEDD5),
                         fontWeight = FontWeight.Bold
                     )
-                    PreviewExamRow("مهندسی نرم‌افزار", "۲۲ دی • ۰۹:۰۰", "۲ روز مانده", highlighted = true)
+                    PreviewExamRow(
+                        title = "مهندسی نرم‌افزار",
+                        meta = "۱۴۰۵/۱۰/۲۲ • ۰۹:۰۰",
+                        badge = "۲ روز مانده",
+                        highlighted = true,
+                        fontScale = fontSizeLevel.scale
+                    )
                     if (selectedCount == 2) {
-                        PreviewExamRow("پایگاه داده‌ها", "۲۶ دی • ۱۳:۳۰", "۶ روز مانده", highlighted = false)
+                        PreviewExamRow(
+                            title = "پایگاه داده‌ها",
+                            meta = "۱۴۰۵/۱۰/۲۶ • ۱۳:۳۰",
+                            badge = "۶ روز مانده",
+                            highlighted = false,
+                            fontScale = fontSizeLevel.scale
+                        )
                     }
                 }
             }
@@ -311,8 +375,105 @@ fun ExamWidgetConfigureScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WidgetCountOptionCard(
+fun WidgetAppearanceConfigSection(
+    fontSizeLevel: WidgetFontSizeLevel,
+    opacityPercent: Int,
+    onSelectFontSize: (WidgetFontSizeLevel) -> Unit,
+    onOpacityChange: (Int) -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FormatSize,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = "اندازه فونت ویجت",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                WidgetFontSizeLevel.entries.forEach { level ->
+                    FilterChip(
+                        selected = fontSizeLevel == level,
+                        onClick = { onSelectFontSize(level) },
+                        label = { Text(level.labelFa) },
+                        modifier = Modifier.testTag("widget_font_size_${level.code}")
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Opacity,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "شفافیت پس‌زمینه",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    text = "${DigitFormatter.formatNumber(opacityPercent, true)}٪",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Slider(
+                value = opacityPercent.toFloat(),
+                onValueChange = { onOpacityChange(it.roundToInt().coerceIn(35, 100)) },
+                valueRange = 35f..100f,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("widget_opacity_slider")
+            )
+            Text(
+                text = "هرچه مقدار کمتر باشد، حالت شیشه‌ای شفاف‌تر و تصویر پس‌زمینه گوشی بیشتر نمایان می‌شود.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+fun WidgetCountOptionCard(
     title: String,
     subtitle: String,
     badgeText: String,
@@ -387,11 +548,12 @@ private fun PreviewExamRow(
     title: String,
     meta: String,
     badge: String,
-    highlighted: Boolean
+    highlighted: Boolean,
+    fontScale: Float = 1f
 ) {
     Surface(
-        color = Color(0xFF171D28),
-        border = BorderStroke(1.dp, if (highlighted) Color(0x66F5B700) else Color(0xFF283244)),
+        color = Color(0xFF1F0B3F).copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, if (highlighted) Color(0x88F5B700) else Color(0x44FFFFFF)),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -403,8 +565,17 @@ private fun PreviewExamRow(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFF8FAFC))
-                Text(meta, style = MaterialTheme.typography.labelSmall, color = Color(0xFFA7B0BE))
+                Text(
+                    title,
+                    fontSize = (14f * fontScale).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFF8FAFC)
+                )
+                Text(
+                    meta,
+                    fontSize = (11f * fontScale).sp,
+                    color = Color(0xFFE9D5FF)
+                )
             }
             Box(
                 modifier = Modifier
@@ -414,7 +585,7 @@ private fun PreviewExamRow(
             ) {
                 Text(
                     text = badge,
-                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = (11f * fontScale).sp,
                     fontWeight = FontWeight.Bold,
                     color = if (highlighted) Color(0xFF191200) else Color(0xFF4ADE80)
                 )

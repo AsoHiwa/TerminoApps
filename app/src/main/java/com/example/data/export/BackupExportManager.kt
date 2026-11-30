@@ -43,6 +43,8 @@ import com.example.domain.excel.ExcelImportParser
 import com.example.domain.excel.ExcelParseResult
 import com.example.domain.excel.ImportSourceType
 import com.example.domain.excel.ParsedExcelCourseRow
+import com.example.domain.planner.SmartOfferingImportParser
+import com.example.domain.planner.SmartOfferingParseResult
 import com.example.domain.model.AppFont
 import com.example.domain.model.ClassSchedule
 import com.example.domain.model.Course
@@ -126,6 +128,7 @@ class BackupExportManager @Inject constructor(
                         attemptCount = c.attemptCount,
                         notes = c.notes,
                         professor = c.professor,
+                        prerequisites = c.prerequisites,
                         attempts = attempts[c.id].orEmpty().map {
                             BackupAttempt(it.termNumber, it.attemptNumber, it.grade, it.status.name, it.recordedAtMillis)
                         },
@@ -212,7 +215,8 @@ class BackupExportManager @Inject constructor(
                         grade = c.grade,
                         attemptCount = c.attemptCount,
                         notes = c.notes,
-                        professor = c.professor
+                        professor = c.professor,
+                        prerequisites = c.prerequisites
                     )
                 )
                 c.attempts.forEach { a ->
@@ -350,6 +354,39 @@ class BackupExportManager @Inject constructor(
             pagesWordBoxes = extraction.pagesWordBoxes,
             fallbackLines = extraction.fallbackLines,
             existingCourses = existing,
+            sourceType = ImportSourceType.IMAGE
+        )
+    }
+
+    suspend fun parseSmartOfferingsExcel(bytes: ByteArray): SmartOfferingParseResult {
+        val rows = runCatching { XlsxCodec.decodeFirstSheet(bytes) }.getOrElse { err ->
+            val msg = err.message?.takeIf { it.isNotBlank() }
+                ?: "فایل انتخاب‌شده یک فایل اکسل معتبر (.xlsx) نیست یا قابل خواندن نیست."
+            return SmartOfferingParseResult.Failure(msg)
+        }
+        return SmartOfferingImportParser.parseRows(rows, ImportSourceType.EXCEL)
+    }
+
+    suspend fun parseSmartOfferingsPdf(pdfBytes: ByteArray): SmartOfferingParseResult {
+        val extraction = documentOcrExtractor.extractFromPdfBytes(pdfBytes).getOrElse { err ->
+            val msg = err.message?.takeIf { it.isNotBlank() } ?: "خواندن فایل PDF ناموفق بود."
+            return SmartOfferingParseResult.Failure(msg)
+        }
+        return SmartOfferingImportParser.parseExtractedDocument(
+            pagesWordBoxes = extraction.pagesWordBoxes,
+            fallbackLines = extraction.fallbackLines,
+            sourceType = ImportSourceType.PDF
+        )
+    }
+
+    suspend fun parseSmartOfferingsImage(imageUri: Uri): SmartOfferingParseResult {
+        val extraction = documentOcrExtractor.extractFromImageUri(imageUri).getOrElse { err ->
+            val msg = err.message?.takeIf { it.isNotBlank() } ?: "پردازش تصویر ناموفق بود."
+            return SmartOfferingParseResult.Failure(msg)
+        }
+        return SmartOfferingImportParser.parseExtractedDocument(
+            pagesWordBoxes = extraction.pagesWordBoxes,
+            fallbackLines = extraction.fallbackLines,
             sourceType = ImportSourceType.IMAGE
         )
     }

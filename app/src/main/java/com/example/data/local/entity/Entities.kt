@@ -83,7 +83,8 @@ data class CourseEntity(
     val grade: Double? = null,
     val attemptCount: Int = 0,
     val notes: String = "",
-    val professor: String = ""
+    val professor: String = "",
+    val prerequisites: String = ""
 )
 
 @Entity(
@@ -238,10 +239,10 @@ fun TermEntity.toDomain() = TermInfo(id, profileId, termNumber, code, title)
 fun TermInfo.toEntity() = TermEntity(id, profileId, termNumber, code, title)
 
 fun CourseEntity.toDomain() = Course(
-    id, profileId, courseCode, name, type, credits, recommendedTerm, actualTerm, status, grade, attemptCount, notes, professor
+    id, profileId, courseCode, name, type, credits, recommendedTerm, actualTerm, status, grade, attemptCount, notes, professor, prerequisites
 )
 fun Course.toEntity() = CourseEntity(
-    id, profileId, courseCode, name, type, credits, recommendedTerm, actualTerm, status, grade, attemptCount, notes, professor
+    id, profileId, courseCode, name, type, credits, recommendedTerm, actualTerm, status, grade, attemptCount, notes, professor, prerequisites
 )
 
 fun CourseAttemptEntity.toDomain() = CourseAttempt(

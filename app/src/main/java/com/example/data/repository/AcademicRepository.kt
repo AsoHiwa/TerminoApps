@@ -274,6 +274,23 @@ class AcademicRepository @Inject constructor(
         dao.insertStudySession(session.toEntity())
     }
 
+    override suspend fun applySmartCoursePlan(
+        profileId: Long,
+        offerings: List<com.example.domain.planner.SmartCourseOffering>,
+        targetTermNumber: Int,
+        replaceActiveTermInProgress: Boolean
+    ): Int {
+        val applied = dao.applySmartCoursePlan(
+            profileId = profileId,
+            offerings = offerings,
+            targetTermNumber = targetTermNumber,
+            replaceActiveTermInProgress = replaceActiveTermInProgress
+        )
+        alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
+        return applied
+    }
+
     // Settings updates
     override suspend fun setThemeMode(mode: ThemeMode) = settingsDataStore.setThemeMode(mode)
     override suspend fun setSelectedFont(font: AppFont) = settingsDataStore.setSelectedFont(font)
