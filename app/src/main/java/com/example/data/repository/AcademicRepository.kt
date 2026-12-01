@@ -3,6 +3,7 @@ package com.example.data.repository
 import com.example.alarm.AlarmScheduler
 import com.example.data.local.dao.AcademicDao
 import com.example.data.local.entity.CourseAttemptEntity
+import com.example.data.local.entity.TermEntity
 import com.example.data.local.entity.toDomain
 import com.example.data.local.entity.toEntity
 import com.example.data.local.preferences.SettingsDataStore
@@ -143,6 +144,39 @@ class AcademicRepository @Inject constructor(
         widgetRefreshManager.refreshAllWidgets()
     }
 
+    override suspend fun deleteCurrentProfileCurriculum(profileId: Long) {
+        dao.getExams(profileId).forEach { alarmScheduler.cancelExamReminders(it.id) }
+        dao.getSchedules(profileId).forEach { alarmScheduler.cancelClassReminder(it.id) }
+        dao.deleteProfileCurriculum(profileId)
+        alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
+    }
+
+    override suspend fun addTerm(term: TermInfo): Long {
+        val existing = dao.getTerms(term.profileId)
+        val duplicate = existing.firstOrNull { it.termNumber == term.termNumber }
+        val id = if (duplicate != null) {
+            dao.insertTerm(duplicate.copy(code = term.code, title = term.title, termType = term.termType))
+            duplicate.id
+        } else {
+            dao.insertTerm(term.copy(id = 0).toEntity())
+        }
+        widgetRefreshManager.refreshAllWidgets()
+        return id
+    }
+
+    override suspend fun deleteTerm(term: TermInfo) {
+        if (term.termNumber <= 4) return
+        val coursesInTerm = dao.getCourses(term.profileId).filter { it.actualTerm == term.termNumber }
+        if (coursesInTerm.isNotEmpty()) return
+        dao.deleteTerm(term.toEntity())
+        val profile = dao.getProfileById(term.profileId)
+        if (profile != null && profile.currentTermNumber == term.termNumber) {
+            dao.updateProfile(profile.copy(currentTermNumber = 1))
+        }
+        widgetRefreshManager.refreshAllWidgets()
+    }
+
     override suspend fun saveCourse(course: Course): Long {
         val id = if (course.id == 0L) {
             dao.insertCourse(course.toEntity())
@@ -216,7 +250,25 @@ class AcademicRepository @Inject constructor(
 
     override suspend fun moveCourseToTerm(courseId: Long, termNumber: Int) {
         val entity = dao.getCourseById(courseId) ?: return
-        dao.updateCourse(entity.copy(actualTerm = termNumber.coerceIn(1, 4)))
+        val targetTerm = termNumber.coerceAtLeast(1)
+        val existingTerms = dao.getTerms(entity.profileId)
+        if (existingTerms.none { it.termNumber == targetTerm }) {
+            val (code, title, type) = when (targetTerm) {
+                5 -> Triple("071", "۰۷۱ – سنوات اضافه ۱", com.example.domain.model.TermType.EXTENDED)
+                6 -> Triple("072", "۰۷۲ – سنوات اضافه ۲", com.example.domain.model.TermType.EXTENDED)
+                else -> Triple("063", "۰۶۳ – ترم تابستان", com.example.domain.model.TermType.SUMMER)
+            }
+            dao.insertTerm(
+                TermEntity(
+                    profileId = entity.profileId,
+                    termNumber = targetTerm,
+                    code = code,
+                    title = title,
+                    termType = type
+                )
+            )
+        }
+        dao.updateCourse(entity.copy(actualTerm = targetTerm))
         widgetRefreshManager.refreshAllWidgets()
     }
 
@@ -292,19 +344,31 @@ class AcademicRepository @Inject constructor(
     }
 
     // Settings updates
-    override suspend fun setThemeMode(mode: ThemeMode) = settingsDataStore.setThemeMode(mode)
-    override suspend fun setSelectedFont(font: AppFont) = settingsDataStore.setSelectedFont(font)
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        settingsDataStore.setThemeMode(mode)
+        widgetRefreshManager.refreshAllWidgets()
+    }
+
+    override suspend fun setSelectedFont(font: AppFont) {
+        settingsDataStore.setSelectedFont(font)
+        widgetRefreshManager.refreshAllWidgets()
+    }
+
     override suspend fun setUsePersianDigits(usePersian: Boolean) {
         settingsDataStore.setUsePersianDigits(usePersian)
         widgetRefreshManager.refreshAllWidgets()
     }
+
     override suspend fun setFontScale(scale: Float) = settingsDataStore.setFontScale(scale)
     override suspend fun setOnboardingCompleted(completed: Boolean) = settingsDataStore.setOnboardingCompleted(completed)
     override suspend fun setAppLockPin(pin: String?) = settingsDataStore.setAppLockPin(pin)
+    override suspend fun verifyAppLockPin(candidatePin: String): Boolean = settingsDataStore.verifyAndMigrateAppLockPin(candidatePin)
     override suspend fun setBiometricLockEnabled(enabled: Boolean) = settingsDataStore.setBiometricLockEnabled(enabled)
+    override suspend fun setOcrImportTipSeen(seen: Boolean) = settingsDataStore.setOcrImportTipSeen(seen)
 
     override suspend fun updateReminderSettings(settings: ReminderSettings) {
         settingsDataStore.updateReminderSettings(settings)
         alarmScheduler.rescheduleAllReminders()
+        widgetRefreshManager.refreshAllWidgets()
     }
 }

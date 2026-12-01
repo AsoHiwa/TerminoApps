@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.EventNote
+import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Opacity
@@ -38,17 +40,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +74,9 @@ import com.example.data.local.preferences.SettingsDataStore
 import com.example.domain.calendar.DigitFormatter
 import com.example.domain.model.AppFont
 import com.example.domain.model.ThemeMode
+import com.example.ui.components.CompactToggleRow
+import com.example.ui.components.SlimChoicePillRow
+import com.example.ui.components.TerminoSlimSlider
 import com.example.ui.theme.ChartTahsiliTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -96,7 +101,13 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
             var selectedFont by remember { mutableStateOf(AppFont.VAZIRMATN) }
             var selectedCount by remember { mutableIntStateOf(ExamCountdownWidget.DEFAULT_DISPLAY_COUNT) }
             var fontSizeLevel by remember { mutableStateOf(WidgetFontSizeLevel.MEDIUM) }
+            var fontScale by remember { mutableFloatStateOf(WidgetFontSizeLevel.MEDIUM.scale) }
             var opacityPercent by remember { mutableIntStateOf(WidgetAppearancePrefs.DEFAULT_OPACITY_PERCENT) }
+            var themeMode by remember { mutableStateOf(WidgetThemeMode.SYSTEM) }
+            var showTime by remember { mutableStateOf(true) }
+            var showLocation by remember { mutableStateOf(true) }
+            var showSeat by remember { mutableStateOf(true) }
+            var showReminderBadge by remember { mutableStateOf(true) }
             var isSaving by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
 
@@ -117,7 +128,13 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
                             ?: ExamCountdownWidget.DEFAULT_DISPLAY_COUNT).coerceIn(1, 2)
                         val appearance = WidgetAppearancePrefs.fromPreferences(prefs)
                         fontSizeLevel = appearance.fontSizeLevel
+                        fontScale = appearance.fontScale
                         opacityPercent = appearance.bgOpacityPercent
+                        themeMode = appearance.themeMode
+                        showTime = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_TIME] ?: true
+                        showLocation = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_LOCATION] ?: true
+                        showSeat = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_SEAT] ?: true
+                        showReminderBadge = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_REMINDER_BADGE] ?: true
                     }
                 }
             }
@@ -138,13 +155,41 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
                         if (isSaving) return@ExamWidgetConfigureScreen
                         isSaving = true
                         scope.launch {
-                            saveSelectionAndFinish(selectedCount, fontSizeLevel, opacityPercent)
+                            saveSelectionAndFinish(
+                                count = selectedCount,
+                                fontSizeLevel = fontSizeLevel,
+                                fontScale = fontScale,
+                                opacityPercent = opacityPercent,
+                                themeMode = themeMode,
+                                showTime = showTime,
+                                showLocation = showLocation,
+                                showSeat = showSeat,
+                                showReminderBadge = showReminderBadge
+                            )
                         }
                     },
                     fontSizeLevel = fontSizeLevel,
+                    fontScale = fontScale,
                     opacityPercent = opacityPercent,
-                    onSelectFontSize = { fontSizeLevel = it },
-                    onOpacityChange = { opacityPercent = it }
+                    themeMode = themeMode,
+                    showTime = showTime,
+                    showLocation = showLocation,
+                    showSeat = showSeat,
+                    showReminderBadge = showReminderBadge,
+                    onSelectFontSize = { level ->
+                        fontSizeLevel = level
+                        fontScale = level.scale
+                    },
+                    onFontScaleChange = { scale ->
+                        fontScale = scale.coerceIn(WidgetAppearancePrefs.MIN_FONT_SCALE, WidgetAppearancePrefs.MAX_FONT_SCALE)
+                        fontSizeLevel = WidgetFontSizeLevel.nearestForScale(fontScale)
+                    },
+                    onOpacityChange = { opacityPercent = it },
+                    onThemeModeChange = { themeMode = it },
+                    onShowTimeChange = { showTime = it },
+                    onShowLocationChange = { showLocation = it },
+                    onShowSeatChange = { showSeat = it },
+                    onShowReminderBadgeChange = { showReminderBadge = it }
                 )
             }
         }
@@ -153,7 +198,13 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
     private suspend fun saveSelectionAndFinish(
         count: Int,
         fontSizeLevel: WidgetFontSizeLevel,
-        opacityPercent: Int
+        fontScale: Float,
+        opacityPercent: Int,
+        themeMode: WidgetThemeMode,
+        showTime: Boolean,
+        showLocation: Boolean,
+        showSeat: Boolean,
+        showReminderBadge: Boolean
     ) {
         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             runCatching {
@@ -167,16 +218,25 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
                     prefs.toMutablePreferences().apply {
                         this[ExamCountdownWidget.KEY_EXAM_DISPLAY_COUNT] = count.coerceIn(1, 2)
                         this[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
+                        this[WidgetAppearancePrefs.KEY_FONT_SCALE] = fontScale.coerceIn(
+                            WidgetAppearancePrefs.MIN_FONT_SCALE,
+                            WidgetAppearancePrefs.MAX_FONT_SCALE
+                        )
                         this[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
                             WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
                             WidgetAppearancePrefs.MAX_OPACITY_PERCENT
                         )
+                        this[WidgetAppearancePrefs.KEY_THEME_MODE] = themeMode.code
+                        this[WidgetAppearancePrefs.KEY_EXAM_SHOW_TIME] = showTime
+                        this[WidgetAppearancePrefs.KEY_EXAM_SHOW_LOCATION] = showLocation
+                        this[WidgetAppearancePrefs.KEY_EXAM_SHOW_SEAT] = showSeat
+                        this[WidgetAppearancePrefs.KEY_EXAM_SHOW_REMINDER_BADGE] = showReminderBadge
                     }
                 }
-                ExamCountdownWidget().update(this, glanceId)
+                WidgetUpdater.updateSingleExamWidget(this, glanceId)
             }
         } else {
-            WidgetUpdater.updateAllWidgets(this)
+            WidgetUpdater.updateExamWidgets(this)
         }
         val resultIntent = Intent().apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -196,9 +256,26 @@ fun ExamWidgetConfigureScreen(
     fontSizeLevel: WidgetFontSizeLevel = WidgetFontSizeLevel.MEDIUM,
     opacityPercent: Int = WidgetAppearancePrefs.DEFAULT_OPACITY_PERCENT,
     onSelectFontSize: (WidgetFontSizeLevel) -> Unit = {},
-    onOpacityChange: (Int) -> Unit = {}
+    onOpacityChange: (Int) -> Unit = {},
+    fontScale: Float = fontSizeLevel.scale,
+    themeMode: WidgetThemeMode = WidgetThemeMode.SYSTEM,
+    showTime: Boolean = true,
+    showLocation: Boolean = true,
+    showSeat: Boolean = true,
+    showReminderBadge: Boolean = true,
+    onFontScaleChange: (Float) -> Unit = { onSelectFontSize(WidgetFontSizeLevel.nearestForScale(it)) },
+    onThemeModeChange: (WidgetThemeMode) -> Unit = {},
+    onShowTimeChange: (Boolean) -> Unit = {},
+    onShowLocationChange: (Boolean) -> Unit = {},
+    onShowSeatChange: (Boolean) -> Unit = {},
+    onShowReminderBadgeChange: (Boolean) -> Unit = {}
 ) {
-    val alphaFactor = opacityPercent.coerceIn(35, 100) / 100f
+    val alphaFactor = opacityPercent.coerceIn(WidgetAppearancePrefs.MIN_OPACITY_PERCENT, 100) / 100f
+    val previewDark = when (themeMode) {
+        WidgetThemeMode.DARK -> true
+        WidgetThemeMode.LIGHT -> false
+        WidgetThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -210,14 +287,13 @@ fun ExamWidgetConfigureScreen(
                 .padding(padding)
                 .windowInsetsPadding(WindowInsets(0))
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Top Identity Card
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 border = BorderStroke(1.dp, Color(0x88FB923C)),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -228,33 +304,33 @@ fun ExamWidgetConfigureScreen(
                                 listOf(Color(0xFFE65817), Color(0xFF9B266D), Color(0xFF230E45))
                             )
                         )
-                        .padding(18.dp),
+                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
                         color = Color(0x33FFFFFF),
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.EventNote,
                                 contentDescription = null,
                                 tint = Color(0xFFFFEDD5),
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "تنظیمات ویجت آزمون پیش رو",
+                            text = "تنظیمات ویجت امتحان بعدی",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Text(
-                            text = "تعداد آزمون‌ها، اندازه فونت و شفافیت پس‌زمینه را تنظیم کنید",
+                            text = "تعداد امتحان، اندازه فونت، شفافیت، تم و جزئیات نمایشی",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFF3E8FF)
                         )
@@ -262,76 +338,160 @@ fun ExamWidgetConfigureScreen(
                 }
             }
 
-            // Choice 1: Next 1 Exam
             WidgetCountOptionCard(
                 title = "فقط امتحان بعدی (۱ امتحان)",
-                subtitle = "نمایش متمرکز نزدیک‌ترین امتحان با جزئیات کامل تاریخ، ساعت، مکان و شماره صندلی",
+                subtitle = "نمایش متمرکز نزدیک‌ترین امتحان با حلقه ۳۰ روزه، ساعت و جزئیات",
                 badgeText = "پیشنهادی برای ویجت کوچک",
                 selected = selectedCount == 1,
                 testTag = "widget_option_1_exam",
                 onClick = { onSelectCount(1) }
             )
 
-            // Choice 2: Next 2 Exams
             WidgetCountOptionCard(
                 title = "دو امتحان آینده (۲ امتحان)",
-                subtitle = "نمایش هم‌زمان دو امتحان پیش‌رو برای مدیریت فاصله زمانی و برنامه‌ریزی مطالعه",
+                subtitle = "نمایش هم‌زمان دو امتحان بعدی برای برنامه‌ریزی فاصله مطالعه",
                 badgeText = "مناسب ویجت متوسط و بزرگ",
                 selected = selectedCount == 2,
                 testTag = "widget_option_2_exams",
                 onClick = { onSelectCount(2) }
             )
 
-            // Font size & Background transparency controls
+            // Appearance: Font Scale Slider, Opacity Slider, Theme Selector
             WidgetAppearanceConfigSection(
                 fontSizeLevel = fontSizeLevel,
+                fontScale = fontScale,
                 opacityPercent = opacityPercent,
+                themeMode = themeMode,
                 onSelectFontSize = onSelectFontSize,
-                onOpacityChange = onOpacityChange
+                onFontScaleChange = onFontScaleChange,
+                onOpacityChange = onOpacityChange,
+                onThemeModeChange = onThemeModeChange
             )
 
-            // Live Preview reflecting selected font scale & background opacity
+            // Exam Content Toggles
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "اطلاعات قابل نمایش",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    CompactToggleRow(
+                        title = "نمایش ساعت امتحان",
+                        checked = showTime,
+                        testTag = "exam_toggle_time",
+                        onCheckedChange = onShowTimeChange
+                    )
+                    CompactToggleRow(
+                        title = "نمایش مکان برگزاری",
+                        checked = showLocation,
+                        testTag = "exam_toggle_location",
+                        onCheckedChange = onShowLocationChange
+                    )
+                    CompactToggleRow(
+                        title = "نمایش شماره صندلی (در صورت ثبت)",
+                        checked = showSeat,
+                        testTag = "exam_toggle_seat",
+                        onCheckedChange = onShowSeatChange
+                    )
+                    CompactToggleRow(
+                        title = "نمایش نشان «یادآوری فعال»",
+                        checked = showReminderBadge,
+                        testTag = "exam_toggle_reminder",
+                        onCheckedChange = onShowReminderBadgeChange
+                    )
+                }
+            }
+
+            // Live Preview
+            val previewColors = if (previewDark) {
+                listOf(
+                    Color(0xFFE85D1A).copy(alpha = alphaFactor),
+                    Color(0xFFA2246F).copy(alpha = alphaFactor),
+                    Color(0xFF1F0B3F).copy(alpha = alphaFactor)
+                )
+            } else {
+                listOf(
+                    Color(0xFFFFF5EB).copy(alpha = (0.72f + 0.28f * alphaFactor).coerceAtMost(1f)),
+                    Color(0xFFFDEAF2).copy(alpha = (0.72f + 0.28f * alphaFactor).coerceAtMost(1f)),
+                    Color(0xFFEEE8FF).copy(alpha = (0.72f + 0.28f * alphaFactor).coerceAtMost(1f))
+                )
+            }
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.dp, Color(0x88FB923C)),
+                border = BorderStroke(1.dp, if (previewDark) Color(0x88FB923C) else Color(0x88EA580C)),
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(0xFFE85D1A).copy(alpha = alphaFactor),
-                                    Color(0xFFA2246F).copy(alpha = alphaFactor),
-                                    Color(0xFF1F0B3F).copy(alpha = alphaFactor)
-                                )
-                            )
-                        )
+                        .background(Brush.linearGradient(previewColors))
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "پیش‌نمایش زنده ویجت",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color(0xFFFFEDD5),
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "پیش‌نمایش زنده ویجت",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (previewDark) Color(0xFFFFEDD5) else Color(0xFF4A044E),
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (showReminderBadge) {
+                            Surface(
+                                color = Color(0x3316A34A),
+                                shape = CircleShape
+                            ) {
+                                Text(
+                                    text = "یادآوری فعال",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (previewDark) Color(0xFF4ADE80) else Color(0xFF15803D),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                    val meta1 = buildList {
+                        add("۱۴۰۵/۱۰/۲۲")
+                        if (showTime) add("۰۹:۰۰")
+                        if (showLocation) add("سالن ۱۰۲")
+                        if (showSeat) add("صندلی ۱۲")
+                    }.joinToString(" • ")
                     PreviewExamRow(
                         title = "مهندسی نرم‌افزار",
-                        meta = "۱۴۰۵/۱۰/۲۲ • ۰۹:۰۰",
+                        meta = meta1,
                         badge = "۲ روز مانده",
                         highlighted = true,
-                        fontScale = fontSizeLevel.scale
+                        previewDark = previewDark,
+                        fontScale = fontScale
                     )
                     if (selectedCount == 2) {
+                        val meta2 = buildList {
+                            add("۱۴۰۵/۱۰/۲۶")
+                            if (showTime) add("۱۳:۳۰")
+                            if (showLocation) add("ساختمان فنی")
+                        }.joinToString(" • ")
                         PreviewExamRow(
                             title = "پایگاه داده‌ها",
-                            meta = "۱۴۰۵/۱۰/۲۶ • ۱۳:۳۰",
+                            meta = meta2,
                             badge = "۶ روز مانده",
                             highlighted = false,
-                            fontScale = fontSizeLevel.scale
+                            previewDark = previewDark,
+                            fontScale = fontScale
                         )
                     }
                 }
@@ -347,7 +507,7 @@ fun ExamWidgetConfigureScreen(
                     onClick = onCancel,
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp),
+                        .height(48.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text("انصراف")
@@ -361,7 +521,7 @@ fun ExamWidgetConfigureScreen(
                     ),
                     modifier = Modifier
                         .weight(1.4f)
-                        .height(50.dp)
+                        .height(48.dp)
                         .testTag("widget_config_save_button"),
                     shape = RoundedCornerShape(14.dp)
                 ) {
@@ -381,7 +541,11 @@ fun WidgetAppearanceConfigSection(
     fontSizeLevel: WidgetFontSizeLevel,
     opacityPercent: Int,
     onSelectFontSize: (WidgetFontSizeLevel) -> Unit,
-    onOpacityChange: (Int) -> Unit
+    onOpacityChange: (Int) -> Unit,
+    fontScale: Float = fontSizeLevel.scale,
+    themeMode: WidgetThemeMode = WidgetThemeMode.SYSTEM,
+    onFontScaleChange: (Float) -> Unit = { onSelectFontSize(WidgetFontSizeLevel.nearestForScale(it)) },
+    onThemeModeChange: (WidgetThemeMode) -> Unit = {}
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -393,38 +557,74 @@ fun WidgetAppearanceConfigSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.FormatSize,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FormatSize,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Text(
+                        text = "اندازه فونت ویجت",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Text(
-                    text = "اندازه فونت ویجت",
-                    style = MaterialTheme.typography.titleSmall,
+                    text = "${DigitFormatter.formatNumber((fontScale * 100f).roundToInt(), true)}٪",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
             }
 
+            TerminoSlimSlider(
+                value = fontScale.coerceIn(WidgetAppearancePrefs.MIN_FONT_SCALE, WidgetAppearancePrefs.MAX_FONT_SCALE),
+                onValueChange = onFontScaleChange,
+                valueRange = WidgetAppearancePrefs.MIN_FONT_SCALE..WidgetAppearancePrefs.MAX_FONT_SCALE,
+                modifier = Modifier.testTag("widget_font_scale_slider")
+            )
+
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 WidgetFontSizeLevel.entries.forEach { level ->
-                    FilterChip(
-                        selected = fontSizeLevel == level,
-                        onClick = { onSelectFontSize(level) },
-                        label = { Text(level.labelFa) },
-                        modifier = Modifier.testTag("widget_font_size_${level.code}")
-                    )
+                    val isSelected = fontSizeLevel == level
+                    Surface(
+                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = BorderStroke(
+                            width = if (isSelected) 1.2.dp else 1.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .testTag("widget_font_size_${level.code}")
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSelectFontSize(level) }
+                    ) {
+                        Text(
+                            text = level.labelFa,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -439,7 +639,7 @@ fun WidgetAppearanceConfigSection(
                         imageVector = Icons.Rounded.Opacity,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                     Text(
                         text = "شفافیت پس‌زمینه",
@@ -455,18 +655,50 @@ fun WidgetAppearanceConfigSection(
                 )
             }
 
-            Slider(
+            TerminoSlimSlider(
                 value = opacityPercent.toFloat(),
-                onValueChange = { onOpacityChange(it.roundToInt().coerceIn(35, 100)) },
-                valueRange = 35f..100f,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("widget_opacity_slider")
+                onValueChange = {
+                    onOpacityChange(
+                        it.roundToInt().coerceIn(
+                            WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
+                            WidgetAppearancePrefs.MAX_OPACITY_PERCENT
+                        )
+                    )
+                },
+                valueRange = WidgetAppearancePrefs.MIN_OPACITY_PERCENT.toFloat()..WidgetAppearancePrefs.MAX_OPACITY_PERCENT.toFloat(),
+                modifier = Modifier.testTag("widget_opacity_slider")
             )
             Text(
                 text = "هرچه مقدار کمتر باشد، حالت شیشه‌ای شفاف‌تر و تصویر پس‌زمینه گوشی بیشتر نمایان می‌شود.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Brightness6,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(19.dp)
+                )
+                Text(
+                    text = "حالت نمایش ویجت",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            SlimChoicePillRow(
+                items = WidgetThemeMode.entries,
+                selectedItem = themeMode,
+                labelProvider = { it.labelFa },
+                tagProvider = { "widget_theme_${it.name}" },
+                onSelect = onThemeModeChange
             )
         }
     }
@@ -490,7 +722,7 @@ fun WidgetCountOptionCard(
             }
         ),
         border = BorderStroke(
-            width = if (selected) 1.6.dp else 1.dp,
+            width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         ),
         shape = RoundedCornerShape(20.dp),
@@ -502,7 +734,7 @@ fun WidgetCountOptionCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -510,7 +742,7 @@ fun WidgetCountOptionCard(
                 imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                 contentDescription = null,
                 tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(24.dp)
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -549,43 +781,52 @@ private fun PreviewExamRow(
     meta: String,
     badge: String,
     highlighted: Boolean,
+    previewDark: Boolean,
     fontScale: Float = 1f
 ) {
     Surface(
-        color = Color(0xFF1F0B3F).copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, if (highlighted) Color(0x88F5B700) else Color(0x44FFFFFF)),
+        color = if (previewDark) Color(0xFF1F0B3F).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.80f),
+        border = BorderStroke(
+            1.dp,
+            when {
+                highlighted && previewDark -> Color(0x88F5B700)
+                highlighted -> Color(0x88EA580C)
+                previewDark -> Color(0x44FFFFFF)
+                else -> Color(0x337C3AED)
+            }
+        ),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    title,
-                    fontSize = (14f * fontScale).sp,
+                    text = title,
+                    fontSize = (13.5f * fontScale).sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFF8FAFC)
+                    color = if (previewDark) Color(0xFFF8FAFC) else Color(0xFF1E1B4B)
                 )
                 Text(
-                    meta,
-                    fontSize = (11f * fontScale).sp,
-                    color = Color(0xFFE9D5FF)
+                    text = meta,
+                    fontSize = (10.5f * fontScale).sp,
+                    color = if (previewDark) Color(0xFFE9D5FF) else Color(0xFF475569)
                 )
             }
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(if (highlighted) Color(0xFFF5B700) else Color(0xFF153425))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = badge,
-                    fontSize = (11f * fontScale).sp,
+                    fontSize = (10.5f * fontScale).sp,
                     fontWeight = FontWeight.Bold,
                     color = if (highlighted) Color(0xFF191200) else Color(0xFF4ADE80)
                 )

@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,17 +27,20 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Grade
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -76,6 +81,9 @@ import com.example.domain.model.CourseAttempt
 import com.example.domain.model.CourseStatus
 import com.example.domain.model.CourseType
 import com.example.domain.model.ExamInfo
+import com.example.domain.model.TermCatalog
+import com.example.domain.model.TermInfo
+import com.example.domain.model.TermType
 import com.example.ui.components.ConfirmDeleteDialog
 import com.example.ui.components.CourseEditorDialog
 import com.example.ui.components.EmptyStateCard
@@ -104,13 +112,46 @@ fun CurriculumScreen(
     onImportExcelXlsx: (ByteArray) -> Unit = {},
     onImportPdf: (ByteArray) -> Unit = {},
     onImportImage: (Uri) -> Unit = {},
+    onAddExtendedTerm: (Int) -> Unit = {},
+    onAddSummerTerm: (Int?) -> Unit = {},
+    onDeleteExtendedTerm: (TermInfo) -> Unit = {},
+    onDismissOcrTip: () -> Unit = {},
     onShowMessage: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val usePersian = state.settings.usePersianDigits
+
+    val sortedTerms = remember(state.terms, state.courses, state.activeProfile.id, state.activeProfile.currentTermNumber, usePersian) {
+        val existingByNum = state.terms.associateBy { it.termNumber }
+        val neededNumbers = ((1..4) + state.terms.map { it.termNumber } + state.courses.map { it.actualTerm } + state.activeProfile.currentTermNumber)
+            .filter { it >= 1 }
+            .distinct()
+        val combined = neededNumbers.map { num ->
+            existingByNum[num] ?: TermInfo(
+                profileId = state.activeProfile.id,
+                termNumber = num,
+                code = when (num) {
+                    5 -> "071"
+                    6 -> "072"
+                    in 7..20 -> "063"
+                    else -> "$num"
+                },
+                title = TermCatalog.shortLabel(null, num, usePersian),
+                termType = when (num) {
+                    5, 6 -> TermType.EXTENDED
+                    in 7..20 -> TermType.SUMMER
+                    else -> TermType.REGULAR
+                }
+            )
+        }
+        TermCatalog.sortTerms(combined)
+    }
+
+    val initialIdx = sortedTerms.indexOfFirst { it.termNumber == state.activeProfile.currentTermNumber }
+        .let { if (it >= 0) it else 0 }
     val pagerState = rememberPagerState(
-        initialPage = (state.activeProfile.currentTermNumber - 1).coerceIn(0, 3),
-        pageCount = { 4 }
+        initialPage = initialIdx.coerceIn(0, (sortedTerms.size - 1).coerceAtLeast(0)),
+        pageCount = { sortedTerms.size.coerceAtLeast(1) }
     )
     val scope = rememberCoroutineScope()
 
@@ -120,6 +161,7 @@ fun CurriculumScreen(
     var sortOption by remember { mutableStateOf(CourseSortOption.DEFAULT) }
     var showSortMenu by remember { mutableStateOf(false) }
     var showImportMenu by remember { mutableStateOf(false) }
+    var showTermMenu by remember { mutableStateOf(false) }
 
     val xlsxPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -173,23 +215,81 @@ fun CurriculumScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            TabRow(selectedTabIndex = pagerState.currentPage) {
-                (1..4).forEachIndexed { idx, termNum ->
-                    val termLabel = state.terms.firstOrNull { it.termNumber == termNum }?.code ?: "$termNum"
-                    Tab(
-                        selected = pagerState.currentPage == idx,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
-                        text = {
-                            Text(
-                                "ترم ${DigitFormatter.formatNumber(termNum, usePersian)} (${DigitFormatter.formatDigits(termLabel, usePersian)})",
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                        }
-                    )
+            val activePage = pagerState.currentPage.coerceIn(0, (sortedTerms.size - 1).coerceAtLeast(0))
+            if (sortedTerms.size <= 4) {
+                TabRow(selectedTabIndex = activePage) {
+                    sortedTerms.forEachIndexed { idx, termInfo ->
+                        val termCodeText = DigitFormatter.formatDigits(termInfo.code, usePersian)
+                        Tab(
+                            selected = activePage == idx,
+                            onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
+                            text = {
+                                Text(
+                                    "${TermCatalog.shortLabel(termInfo, termInfo.termNumber, usePersian)} ($termCodeText)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            }
+                        )
+                    }
+                }
+            } else {
+                ScrollableTabRow(selectedTabIndex = activePage, edgePadding = 8.dp) {
+                    sortedTerms.forEachIndexed { idx, termInfo ->
+                        val termCodeText = DigitFormatter.formatDigits(termInfo.code, usePersian)
+                        Tab(
+                            selected = activePage == idx,
+                            onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
+                            text = {
+                                Text(
+                                    "${TermCatalog.shortLabel(termInfo, termInfo.termNumber, usePersian)} ($termCodeText)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            }
+                        )
+                    }
                 }
             }
 
-            // Search & Filter Controls
+            if (!state.settings.ocrImportTipSeen) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                        .testTag("curriculum_ocr_tip_banner")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "نکته: با دکمه «ورود» می‌توانید چارت را از اکسل، PDF یا عکس (OCR) بخوانید و قبل از ثبت نهایی ویرایش کنید.",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = onDismissOcrTip,
+                            modifier = Modifier.size(28.dp).testTag("dismiss_ocr_tip_button")
+                        ) {
+                            Icon(Icons.Rounded.Close, contentDescription = "بستن راهنما", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+
+            // Search, Term Manager, Import & Sort Controls
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -198,24 +298,87 @@ fun CurriculumScreen(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("جستجوی درس یا کد...") },
+                        placeholder = { Text("جستجو...") },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     Box {
                         OutlinedButton(
+                            onClick = { showTermMenu = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.testTag("curriculum_term_manage_button")
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text("ترم", style = MaterialTheme.typography.labelMedium)
+                        }
+                        DropdownMenu(expanded = showTermMenu, onDismissRequest = { showTermMenu = false }) {
+                            val hasTerm5 = sortedTerms.any { it.termNumber == 5 }
+                            val hasTerm6 = sortedTerms.any { it.termNumber == 6 }
+                            if (!hasTerm5) {
+                                DropdownMenuItem(
+                                    text = { Text("افزودن ترم ۵ (سنوات اضافه ۱)") },
+                                    leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                                    onClick = {
+                                        showTermMenu = false
+                                        onAddExtendedTerm(5)
+                                    }
+                                )
+                            }
+                            if (!hasTerm6) {
+                                DropdownMenuItem(
+                                    text = { Text("افزودن ترم ۶ (سنوات اضافه ۲)") },
+                                    leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                                    onClick = {
+                                        showTermMenu = false
+                                        onAddExtendedTerm(6)
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("افزودن ترم تابستان") },
+                                leadingIcon = { Icon(Icons.Rounded.WbSunny, contentDescription = null) },
+                                onClick = {
+                                    showTermMenu = false
+                                    val currentTerm = sortedTerms.getOrNull(activePage)?.termNumber
+                                    onAddSummerTerm(currentTerm)
+                                }
+                            )
+                            val activeTerm = sortedTerms.getOrNull(activePage)
+                            if (activeTerm != null && activeTerm.termNumber > 4 && activeTerm.id > 0L) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "حذف ${TermCatalog.shortLabel(activeTerm, activeTerm.termNumber, usePersian)}",
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                    },
+                                    onClick = {
+                                        showTermMenu = false
+                                        onDeleteExtendedTerm(activeTerm)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Box {
+                        OutlinedButton(
                             onClick = { showImportMenu = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             modifier = Modifier.testTag("curriculum_smart_import_button")
                         ) {
                             Icon(Icons.Rounded.DocumentScanner, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(3.dp))
                             Text("ورود", style = MaterialTheme.typography.labelMedium)
                         }
                         DropdownMenu(expanded = showImportMenu, onDismissRequest = { showImportMenu = false }) {
@@ -224,6 +387,7 @@ fun CurriculumScreen(
                                 leadingIcon = { Icon(Icons.Rounded.TableChart, contentDescription = null) },
                                 onClick = {
                                     showImportMenu = false
+                                    onDismissOcrTip()
                                     xlsxPicker.launch(
                                         arrayOf(
                                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -237,6 +401,7 @@ fun CurriculumScreen(
                                 leadingIcon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null) },
                                 onClick = {
                                     showImportMenu = false
+                                    onDismissOcrTip()
                                     pdfPicker.launch(arrayOf("application/pdf"))
                                 }
                             )
@@ -245,6 +410,7 @@ fun CurriculumScreen(
                                 leadingIcon = { Icon(Icons.Rounded.ImageSearch, contentDescription = null) },
                                 onClick = {
                                     showImportMenu = false
+                                    onDismissOcrTip()
                                     imagePicker.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                     )
@@ -295,7 +461,8 @@ fun CurriculumScreen(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
-                val termNum = page + 1
+                val activeTermInfo = sortedTerms.getOrNull(page)
+                val termNum = activeTermInfo?.termNumber ?: (page + 1)
                 val termStats = AcademicCalculator.calculateTermStats(termNum, state.courses)
                 val filteredCourses = remember(state.courses, termNum, searchQuery, filterType, filterStatus, sortOption) {
                     val base = state.courses.filter { c ->
@@ -320,27 +487,41 @@ fun CurriculumScreen(
                     item {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
-                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                            shape = RoundedCornerShape(18.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(
-                                    text = "جمع واحد ترم: ${DigitFormatter.formatNumber(termStats.totalCredits, usePersian)} واحد",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "معدل ترم: ${DigitFormatter.formatGpa(termStats.gpa, usePersian)}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                if (activeTermInfo != null && activeTermInfo.termType != TermType.REGULAR) {
+                                    Text(
+                                        text = "${activeTermInfo.termType.badgeFa} • ${DigitFormatter.formatDigits(activeTermInfo.title, usePersian)}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "جمع واحد ترم: ${DigitFormatter.formatNumber(termStats.totalCredits, usePersian)} واحد",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "معدل ترم: ${DigitFormatter.formatGpa(termStats.gpa, usePersian)}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         }
                     }
@@ -359,6 +540,7 @@ fun CurriculumScreen(
                                 course = course,
                                 exam = examsByCourse[course.id],
                                 attempts = attemptsByCourse[course.id].orEmpty(),
+                                availableTerms = sortedTerms,
                                 usePersian = usePersian,
                                 onGradeClick = { gradeDialogCourse = course },
                                 onEditClick = { editingCourse = course },
@@ -387,11 +569,13 @@ fun CurriculumScreen(
     }
 
     if (showAddCourseDialog) {
+        val currentTermNum = sortedTerms.getOrNull(pagerState.currentPage)?.termNumber ?: 1
         CourseEditorDialog(
             initialCourse = null,
             profileId = state.activeProfile.id,
-            defaultTerm = pagerState.currentPage + 1,
+            defaultTerm = currentTermNum,
             usePersianDigits = usePersian,
+            availableTerms = sortedTerms,
             onSave = {
                 onSaveCourse(it)
                 showAddCourseDialog = false
@@ -406,6 +590,7 @@ fun CurriculumScreen(
             profileId = state.activeProfile.id,
             defaultTerm = course.actualTerm,
             usePersianDigits = usePersian,
+            availableTerms = sortedTerms,
             onSave = {
                 onSaveCourse(it)
                 editingCourse = null
@@ -463,6 +648,7 @@ private fun CourseRowCard(
     course: Course,
     exam: ExamInfo?,
     attempts: List<CourseAttempt>,
+    availableTerms: List<TermInfo>,
     usePersian: Boolean,
     onGradeClick: () -> Unit,
     onEditClick: () -> Unit,
@@ -477,6 +663,7 @@ private fun CourseRowCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
         shape = RoundedCornerShape(18.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier.fillMaxWidth()
@@ -575,10 +762,22 @@ private fun CourseRowCard(
                         }
 
                         DropdownMenu(expanded = showMoveMenu, onDismissRequest = { showMoveMenu = false }) {
-                            (1..4).forEach { termNum ->
+                            availableTerms.forEach { t ->
                                 DropdownMenuItem(
-                                    text = { Text("انتقال به ترم ${DigitFormatter.formatNumber(termNum, usePersian)}") },
-                                    onClick = { showMoveMenu = false; onMoveTerm(termNum) }
+                                    text = { Text("انتقال به ${TermCatalog.shortLabel(t, t.termNumber, usePersian)}") },
+                                    onClick = { showMoveMenu = false; onMoveTerm(t.termNumber) }
+                                )
+                            }
+                            if (availableTerms.none { it.termNumber == 5 }) {
+                                DropdownMenuItem(
+                                    text = { Text("انتقال به ترم ۵ (سنوات)") },
+                                    onClick = { showMoveMenu = false; onMoveTerm(5) }
+                                )
+                            }
+                            if (availableTerms.none { it.termNumber == 6 }) {
+                                DropdownMenuItem(
+                                    text = { Text("انتقال به ترم ۶ (سنوات)") },
+                                    onClick = { showMoveMenu = false; onMoveTerm(6) }
                                 )
                             }
                         }

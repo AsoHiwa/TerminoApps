@@ -28,7 +28,10 @@ object AppModule {
             AcademicDatabase::class.java,
             "chart_tahsili.db"
         )
-            .addMigrations(AcademicDatabase.MIGRATION_1_2)
+            .addMigrations(
+                AcademicDatabase.MIGRATION_1_2,
+                AcademicDatabase.MIGRATION_2_3
+            )
             .build()
     }
 

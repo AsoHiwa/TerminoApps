@@ -87,6 +87,8 @@ import com.example.domain.model.CourseType
 import com.example.domain.model.GpaLevel
 import com.example.domain.model.MajorCatalog
 import com.example.domain.model.StudentProfile
+import com.example.domain.model.TermCatalog
+import com.example.domain.model.TermInfo
 import com.example.domain.model.TermStats
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.StatusFailedColor
@@ -329,6 +331,7 @@ fun CourseEditorDialog(
     profileId: Long,
     defaultTerm: Int,
     usePersianDigits: Boolean,
+    availableTerms: List<TermInfo> = (1..4).map { TermInfo(termNumber = it, code = "$it", title = "ترم $it") },
     onSave: (Course) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -390,12 +393,20 @@ fun CourseEditorDialog(
                     }
                 }
                 Text("ترم", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (1..4).forEach { term ->
+                val sortedTerms = remember(availableTerms) {
+                    val base = if (availableTerms.isEmpty()) {
+                        (1..4).map { TermInfo(termNumber = it, code = "$it", title = "ترم $it") }
+                    } else availableTerms
+                    TermCatalog.sortTerms(base)
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    sortedTerms.forEach { termInfo ->
                         FilterChip(
-                            selected = selectedTerm == term,
-                            onClick = { selectedTerm = term },
-                            label = { Text("ترم ${DigitFormatter.formatNumber(term, usePersianDigits)}") }
+                            selected = selectedTerm == termInfo.termNumber,
+                            onClick = { selectedTerm = termInfo.termNumber },
+                            label = {
+                                Text(TermCatalog.shortLabel(termInfo, termInfo.termNumber, usePersianDigits))
+                            }
                         )
                     }
                 }

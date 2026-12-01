@@ -18,8 +18,8 @@ android {
     applicationId = "com.aistudio.unichart.rmkxpq"
     minSdk = 26
     targetSdk = 36
-    versionCode = 4
-    versionName = "1.1.0"
+    versionCode = 5
+    versionName = "1.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -158,4 +158,8 @@ dependencies {
   ksp(libs.androidx.room.compiler)
   ksp(libs.hilt.compiler)
   // ksp(libs.moshi.kotlin.codegen)
+}
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
 }

@@ -25,7 +25,9 @@ import com.example.domain.model.ScheduleConflict
 import com.example.domain.model.SimulationRow
 import com.example.domain.model.StudentProfile
 import com.example.domain.model.StudySession
+import com.example.domain.model.TermCatalog
 import com.example.domain.model.TermInfo
+import com.example.domain.model.TermType
 import com.example.domain.model.ThemeMode
 import com.example.domain.planner.ConflictCheckMode
 import com.example.domain.planner.ParsedSmartOfferingRow
@@ -183,7 +185,8 @@ class MainViewModel @Inject constructor(
             courses = bundle.courses,
             attempts = bundle.attempts,
             exams = bundle.exams,
-            todayEpochDay = todayEpochDay
+            todayEpochDay = todayEpochDay,
+            terms = bundle.terms
         )
 
         val conflicts = AcademicCalculator.detectScheduleConflicts(bundle.schedules, courseNamesById)
@@ -265,7 +268,9 @@ class MainViewModel @Inject constructor(
     fun moveCourseToTerm(courseId: Long, termNumber: Int) {
         viewModelScope.launch {
             repository.moveCourseToTerm(courseId, termNumber)
-            _events.emit(UiEvent.ShowMessage("درس به ترم $termNumber منتقل شد"))
+            val termInfo = uiState.value.terms.firstOrNull { it.termNumber == termNumber }
+            val label = TermCatalog.shortLabel(termInfo, termNumber, uiState.value.settings.usePersianDigits)
+            _events.emit(UiEvent.ShowMessage("درس به $label منتقل شد"))
         }
     }
 
@@ -379,6 +384,74 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun deleteCurrentProfileCurriculum() {
+        val state = uiState.value
+        val pid = state.activeProfile.id
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                repository.deleteCurrentProfileCurriculum(pid)
+            }
+            hypotheticalGradesFlow.value = emptyMap()
+            _events.emit(UiEvent.ShowMessage("چارت درسی پروفایل «${state.activeProfile.fullName}» به‌طور کامل حذف شد"))
+        }
+    }
+
+    fun addExtendedTerm(termNumber: Int) {
+        if (termNumber !in listOf(5, 6)) return
+        val state = uiState.value
+        val pid = state.activeProfile.id
+        val (code, title) = when (termNumber) {
+            5 -> "071" to "۰۷۱ – سنوات اضافه ۱ (کمیسیون)"
+            else -> "072" to "۰۷۲ – سنوات اضافه ۲ (کمیسیون)"
+        }
+        viewModelScope.launch {
+            repository.addTerm(
+                TermInfo(
+                    profileId = pid,
+                    termNumber = termNumber,
+                    code = code,
+                    title = title,
+                    termType = TermType.EXTENDED
+                )
+            )
+            _events.emit(UiEvent.ShowMessage("ترم $termNumber (سنوات اضافه) افزوده شد"))
+        }
+    }
+
+    fun addSummerTerm(afterTermNumber: Int? = null) {
+        val state = uiState.value
+        val pid = state.activeProfile.id
+        val (nextNum, code, title) = TermCatalog.nextSummerCodeAndTitle(state.terms, afterTermNumber)
+        viewModelScope.launch {
+            repository.addTerm(
+                TermInfo(
+                    profileId = pid,
+                    termNumber = nextNum,
+                    code = code,
+                    title = title,
+                    termType = TermType.SUMMER
+                )
+            )
+            _events.emit(UiEvent.ShowMessage("ترم تابستان ($title) افزوده شد"))
+        }
+    }
+
+    fun deleteExtendedTerm(term: TermInfo) {
+        if (term.termNumber <= 4) {
+            emitMessage("ترم‌های پایه ۱ تا ۴ قابل حذف نیستند", isError = true)
+            return
+        }
+        val hasCourses = uiState.value.courses.any { it.actualTerm == term.termNumber }
+        if (hasCourses) {
+            emitMessage("برای حذف این ترم ابتدا دروس داخل آن را حذف یا به ترم دیگر منتقل کنید", isError = true)
+            return
+        }
+        viewModelScope.launch {
+            repository.deleteTerm(term)
+            _events.emit(UiEvent.ShowMessage("${TermCatalog.shortLabel(term, term.termNumber, true)} حذف شد"))
+        }
+    }
+
     // ==================== Settings Actions ====================
 
     fun setThemeMode(mode: ThemeMode) {
@@ -401,12 +474,23 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { repository.setOnboardingCompleted(true) }
     }
 
+    fun replayOnboarding() {
+        viewModelScope.launch { repository.setOnboardingCompleted(false) }
+    }
+
+    fun markOcrImportTipSeen() {
+        viewModelScope.launch { repository.setOcrImportTipSeen(true) }
+    }
+
+    suspend fun verifyAppLockPin(candidatePin: String): Boolean =
+        withContext(Dispatchers.IO) { repository.verifyAppLockPin(candidatePin) }
+
     fun setAppLockPin(pin: String?) {
         viewModelScope.launch {
             repository.setAppLockPin(pin)
             _events.emit(
                 UiEvent.ShowMessage(
-                    if (pin.isNullOrBlank()) "قفل برنامه غیرفعال شد" else "رمز عبور برنامه ذخیره شد"
+                    if (pin.isNullOrBlank()) "قفل برنامه غیرفعال شد" else "رمز عبور برنامه با رمزنگاری امن ذخیره شد"
                 )
             )
         }
@@ -453,9 +537,31 @@ class MainViewModel @Inject constructor(
                 val dateTag = JalaliCalendar.formatJalali(JalaliCalendar.toJalali(LocalDate.now()), false).replace("/", "-")
                 backupExportManager.writeTempExportUri("termino_backup_$dateTag.json", jsonText.toByteArray(Charsets.UTF_8))
             }.onSuccess { uri ->
-                _events.emit(UiEvent.ShareFile(uri, "application/json", "ذخیره فایل پشتیبان JSON"))
-            }.onFailure {
-                _events.emit(UiEvent.ShowMessage("خطا در ایجاد فایل پشتیبان", isError = true))
+                _events.emit(UiEvent.ShareFile(uri, "application/json", "اشتراک‌گذاری فایل پشتیبان JSON"))
+            }.onFailure { err ->
+                _events.emit(UiEvent.ShowMessage("خطا در ایجاد فایل پشتیبان: ${err.localizedMessage ?: "خطای ناشناخته"}", isError = true))
+            }
+        }
+    }
+
+    fun saveJsonBackupToUri(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                backupExportManager.saveJsonBackupToUri(uri)
+            }
+            result.onSuccess { info ->
+                _events.emit(
+                    UiEvent.ShowMessage(
+                        "فایل پشتیبان با نام «${info.fileName}» در ${info.displayLocation} ذخیره شد"
+                    )
+                )
+            }.onFailure { err ->
+                _events.emit(
+                    UiEvent.ShowMessage(
+                        "ذخیره فایل پشتیبان ناموفق بود: ${err.localizedMessage ?: "دسترسی یا فضای ذخیره‌سازی بررسی شود"}",
+                        isError = true
+                    )
+                )
             }
         }
     }
@@ -725,7 +831,7 @@ class MainViewModel @Inject constructor(
 
     fun syncSmartPlannerDefaultsFromProfile() {
         val state = uiState.value
-        val curTerm = state.activeProfile.currentTermNumber.coerceIn(1, 4)
+        val curTerm = state.activeProfile.currentTermNumber.coerceAtLeast(1)
         val maxCred = state.activeProfile.maxCreditsLimit.coerceIn(12, 24)
         _smartPlannerState.value = _smartPlannerState.value.copy(
             targetTermNumber = curTerm,
@@ -868,7 +974,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun setSmartTargetTerm(termNumber: Int) {
-        _smartPlannerState.value = _smartPlannerState.value.copy(targetTermNumber = termNumber.coerceIn(1, 4))
+        _smartPlannerState.value = _smartPlannerState.value.copy(targetTermNumber = termNumber.coerceAtLeast(1))
     }
 
     fun importSmartOfferingsExcel(bytes: ByteArray) {

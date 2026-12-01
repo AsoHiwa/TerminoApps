@@ -88,6 +88,7 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         const val EXTRA_NAV_TARGET = "extra_nav_target"
+        const val NAV_TARGET_DASHBOARD = "dashboard"
         const val NAV_TARGET_EXAMS = "exams"
         const val NAV_TARGET_SCHEDULE = "schedule"
     }

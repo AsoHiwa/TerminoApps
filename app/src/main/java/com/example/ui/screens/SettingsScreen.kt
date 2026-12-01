@@ -27,23 +27,29 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DocumentScanner
+import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.ImageSearch
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -52,7 +58,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -76,13 +81,18 @@ import com.example.R
 import com.example.alarm.NotificationHelper
 import com.example.domain.calculator.AcademicCalculator
 import com.example.domain.calendar.DigitFormatter
+import com.example.domain.calendar.JalaliCalendar
 import com.example.domain.model.AppFont
 import com.example.domain.model.ReminderSettings
 import com.example.domain.model.RepeatCoursePolicy
 import com.example.domain.model.StudentProfile
+import com.example.domain.model.TermCatalog
+import com.example.domain.model.TermInfo
 import com.example.domain.model.ThemeMode
+import com.example.ui.components.TerminoSlimSlider
 import com.example.ui.theme.fontFamilyFor
 import com.example.ui.viewmodel.MainUiState
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -99,11 +109,16 @@ fun SettingsScreen(
     onSetBiometricEnabled: (Boolean) -> Unit,
     onUpdateReminderSettings: (ReminderSettings) -> Unit,
     onExportJsonBackup: () -> Unit,
+    onSaveBackupToUri: (Uri) -> Unit = {},
     onRestoreJsonBackup: (String) -> Unit,
     onExportExcelXlsx: () -> Unit,
     onImportExcelXlsx: (ByteArray) -> Unit,
     onImportPdf: (ByteArray) -> Unit = {},
     onImportImage: (Uri) -> Unit = {},
+    onDeleteCurrentCurriculum: () -> Unit = {},
+    onAddExtendedTerm: (Int) -> Unit = {},
+    onAddSummerTerm: (Int?) -> Unit = {},
+    onReplayOnboarding: () -> Unit = {},
     onOpenAbout: () -> Unit,
     onShowMessage: (String, Boolean) -> Unit
 ) {
@@ -122,6 +137,7 @@ fun SettingsScreen(
 
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
     var showPinDialog by remember { mutableStateOf(false) }
+    var showDeleteCurriculumDialog by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -130,6 +146,14 @@ fun SettingsScreen(
             onShowMessage("مجوز ارسال اعلان فعال شد", false)
         } else {
             onShowMessage("مجوز اعلان رد شد؛ یادآوری‌ها نمایش داده نمی‌شوند", true)
+        }
+    }
+
+    val saveBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            onSaveBackupToUri(uri)
         }
     }
 
@@ -209,13 +233,55 @@ fun SettingsScreen(
                 }
 
                 Text("ترم جاری", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (1..4).forEach { term ->
+                val availableTerms = remember(state.terms, profile.id) {
+                    val base = if (state.terms.isNotEmpty()) state.terms else {
+                        (1..4).map { TermInfo(profileId = profile.id, termNumber = it, code = "$it", title = "ترم $it") }
+                    }
+                    TermCatalog.sortTerms(base)
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    availableTerms.forEach { termInfo ->
                         FilterChip(
-                            selected = profile.currentTermNumber == term,
-                            onClick = { onUpdateProfile(profile.copy(currentTermNumber = term)) },
-                            label = { Text("ترم ${DigitFormatter.formatNumber(term, usePersian)}") }
+                            selected = profile.currentTermNumber == termInfo.termNumber,
+                            onClick = { onUpdateProfile(profile.copy(currentTermNumber = termInfo.termNumber)) },
+                            label = { Text(TermCatalog.shortLabel(termInfo, termInfo.termNumber, usePersian)) }
                         )
+                    }
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (availableTerms.none { it.termNumber == 5 }) {
+                        OutlinedButton(
+                            onClick = { onAddExtendedTerm(5) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("افزودن ترم ۵ (سنوات)", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    if (availableTerms.none { it.termNumber == 6 }) {
+                        OutlinedButton(
+                            onClick = { onAddExtendedTerm(6) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("افزودن ترم ۶ (سنوات)", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { onAddSummerTerm(profile.currentTermNumber) },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(Icons.Rounded.WbSunny, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("افزودن ترم تابستان", style = MaterialTheme.typography.labelSmall)
                     }
                 }
 
@@ -223,7 +289,7 @@ fun SettingsScreen(
                     "سقف مجاز انتخاب واحد: ${DigitFormatter.formatNumber(profile.maxCreditsLimit.coerceAtMost(maxAllowedUpper), usePersian)} واحد",
                     style = MaterialTheme.typography.labelLarge
                 )
-                Slider(
+                TerminoSlimSlider(
                     value = profile.maxCreditsLimit.coerceIn(12, maxAllowedUpper).toFloat(),
                     onValueChange = {
                         onUpdateProfile(profile.copy(maxCreditsLimit = it.roundToInt().coerceIn(12, maxAllowedUpper)))
@@ -391,7 +457,7 @@ fun SettingsScreen(
                     "اندازه فونت: ${DigitFormatter.formatNumber((settings.fontScale * 100).roundToInt(), usePersian)}٪",
                     style = MaterialTheme.typography.labelLarge
                 )
-                Slider(
+                TerminoSlimSlider(
                     value = settings.fontScale,
                     onValueChange = onSetFontScale,
                     valueRange = 0.85f..1.25f
@@ -562,15 +628,16 @@ fun SettingsScreen(
         // 4. App Lock Security
         item {
             SettingsSectionCard(title = "امنیت و قفل برنامه") {
-                val hasPin = !settings.appLockPin.isNullOrEmpty()
+                val hasPin = settings.hasAppLockPin
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        if (hasPin) "قفل با رمز عبور فعال است" else "قفل برنامه غیرفعال است",
-                        style = MaterialTheme.typography.bodyMedium
+                        if (hasPin) "قفل با رمز عبور (رمزنگاری امن PBKDF2) فعال است" else "قفل برنامه غیرفعال است",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
                     )
                     OutlinedButton(onClick = { showPinDialog = true }) {
                         Icon(Icons.Rounded.Lock, contentDescription = null)
@@ -592,19 +659,34 @@ fun SettingsScreen(
         item {
             SettingsSectionCard(title = "ورود هوشمند، اکسل و پشتیبان‌گیری (آفلاین)") {
                 Text(
-                    "اطلاعات استخراج‌شده از Excel، PDF یا تصویر (OCR و تشخیص جدول) ابتدا در صفحه پیش‌نمایش نمایش داده می‌شوند و تنها پس از ویرایش و تأیید شما در چارت ثبت خواهند شد.",
+                    "فایل پشتیبان شامل تمامی پروفایل‌ها، چارت‌های درسی، ترم‌ها، نمرات، برنامه کلاس‌ها، امتحانات و تنظیمات است (PIN قفل در خروجی ذخیره نمی‌شود).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Button(
+                    onClick = {
+                        val dateTag = JalaliCalendar.formatJalali(JalaliCalendar.toJalali(LocalDate.now()), false).replace("/", "-")
+                        saveBackupLauncher.launch("termino_backup_$dateTag.json")
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("save_backup_storage_button")
+                ) {
+                    Icon(Icons.Rounded.SaveAlt, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("ذخیره فایل پشتیبان در حافظه گوشی (JSON)")
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onExportJsonBackup, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Rounded.Backup, contentDescription = null)
+                    OutlinedButton(onClick = onExportJsonBackup, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Rounded.Share, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
-                        Text("پشتیبان JSON")
+                        Text("اشتراک JSON")
                     }
                     OutlinedButton(
                         onClick = { jsonPickerLauncher.launch(arrayOf("application/json", "*/*")) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("restore_backup_json_button")
                     ) {
                         Icon(Icons.Rounded.Restore, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
@@ -664,9 +746,43 @@ fun SettingsScreen(
             }
         }
 
-        // 6. About Termino & Creator
+        // 6. Curriculum Reset (Active Profile Only)
         item {
-            SettingsSectionCard(title = "درباره برنامه و سازنده") {
+            SettingsSectionCard(title = "مدیریت چارت درسی فعلی") {
+                Text(
+                    "می‌توانید چارت درسی و دروس پروفایل «${profile.fullName}» را به‌طور کامل حذف کنید. سایر پروفایل‌ها و اطلاعات آن‌ها دست‌نخورده باقی می‌مانند.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = { showDeleteCurriculumDialog = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("delete_curriculum_button")
+                ) {
+                    Icon(Icons.Rounded.DeleteForever, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("حذف کامل چارت درسی فعلی")
+                }
+            }
+        }
+
+        // 7. Help, About Termino & Creator
+        item {
+            SettingsSectionCard(title = "راهنما، درباره برنامه و سازنده") {
+                OutlinedButton(
+                    onClick = onReplayOnboarding,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("replay_onboarding_button")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("مشاهده مجدد راهنمای اولیه برنامه")
+                }
+
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
@@ -720,12 +836,81 @@ fun SettingsScreen(
         }
     }
 
+    if (showDeleteCurriculumDialog) {
+        val courseCount = DigitFormatter.formatNumber(state.courses.size, usePersian)
+        val scheduleCount = DigitFormatter.formatNumber(state.schedules.size, usePersian)
+        val examCount = DigitFormatter.formatNumber(state.exams.size, usePersian)
+        val attemptCount = DigitFormatter.formatNumber(state.attempts.size, usePersian)
+        AlertDialog(
+            onDismissRequest = { showDeleteCurriculumDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("حذف کامل چارت درسی فعلی") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "با تأیید این عملیات، تمامی داده‌های چارت پروفایل «${profile.fullName}» حذف می‌شوند:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "• $courseCount درس و نمرات ثبت‌شده\n" +
+                            "• $attemptCount سابقه اخذ درس\n" +
+                            "• $scheduleCount جلسه برنامه کلاسی و یادآورهای آن\n" +
+                            "• $examCount امتحان ثبت‌شده و آلارم‌های آن\n" +
+                            "• ترم‌های اضافه و تابستان همین پروفایل",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "سایر پروفایل‌ها حفظ می‌شوند. پیشنهاد می‌شود پیش از حذف، پشتیبان تهیه کنید.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val dateTag = JalaliCalendar.formatJalali(JalaliCalendar.toJalali(LocalDate.now()), false).replace("/", "-")
+                            saveBackupLauncher.launch("termino_before_delete_$dateTag.json")
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("تهیه پشتیبان قبل از حذف")
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteCurrentCurriculum()
+                        showDeleteCurriculumDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_delete_curriculum_button")
+                ) {
+                    Text("بله، حذف کامل چارت")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteCurriculumDialog = false }) {
+                    Text("انصراف")
+                }
+            }
+        )
+    }
+
     pendingRestoreJson?.let { rawJson ->
         AlertDialog(
             onDismissRequest = { pendingRestoreJson = null },
             title = { Text("تأیید بازیابی اطلاعات") },
             text = {
-                Text("بازیابی فایل پشتیبان، اطلاعات فعلی را جایگزین می‌کند. در صورت خرابی فایل، اطلاعات قبلی حفظ خواهند شد. آیا ادامه می‌دهید؟")
+                Text("بازیابی فایل پشتیبان، اطلاعات فعلی را جایگزین می‌کند. پیش از جایگزینی، ساختار فایل به‌طور کامل بررسی می‌شود و در صورت خرابی فایل، اطلاعات قبلی حفظ خواهند شد. آیا ادامه می‌دهید؟")
             },
             confirmButton = {
                 Button(onClick = {
@@ -767,7 +952,7 @@ fun SettingsScreen(
             },
             dismissButton = {
                 Row {
-                    if (!settings.appLockPin.isNullOrEmpty()) {
+                    if (settings.hasAppLockPin) {
                         TextButton(onClick = {
                             onSetAppLockPin(null)
                             showPinDialog = false

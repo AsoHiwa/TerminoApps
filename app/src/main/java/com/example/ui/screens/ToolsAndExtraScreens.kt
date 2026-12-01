@@ -76,6 +76,8 @@ import com.example.domain.calendar.JalaliCalendar
 import com.example.domain.model.CourseStatus
 import com.example.domain.model.CourseType
 import com.example.domain.model.GoalStatus
+import com.example.domain.model.TermCatalog
+import com.example.domain.model.TermInfo
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.GpaLevelBadge
 import com.example.ui.components.StatusBadge
@@ -279,7 +281,8 @@ fun RemainingCoursesScreen(state: MainUiState) {
     ) {
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -334,7 +337,8 @@ fun RemainingCoursesScreen(state: MainUiState) {
             items(remainingList, key = { it.id }) { c ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -346,8 +350,9 @@ fun RemainingCoursesScreen(state: MainUiState) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(c.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            val termInfo = state.terms.firstOrNull { it.termNumber == c.actualTerm }
                             Text(
-                                "${c.type.titleFa} • ${DigitFormatter.formatNumber(c.credits, usePersian)} واحد • ترم ${DigitFormatter.formatNumber(c.actualTerm, usePersian)}",
+                                "${c.type.titleFa} • ${DigitFormatter.formatNumber(c.credits, usePersian)} واحد • ${TermCatalog.shortLabel(termInfo, c.actualTerm, usePersian)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -372,6 +377,20 @@ fun TranscriptScreen(
     val summary = state.dashboardSummary
     val totalPoints = remember(state.courses) {
         state.courses.filter { it.grade != null }.sumOf { (it.grade ?: 0.0) * it.credits }
+    }
+    val sortedTerms = remember(state.terms, state.courses, usePersian) {
+        val existingMap = state.terms.associateBy { it.termNumber }
+        val merged = state.terms + state.courses.map { it.actualTerm }.distinct()
+            .filter { it !in existingMap }
+            .map { num ->
+                TermInfo(
+                    profileId = state.activeProfile.id,
+                    termNumber = num,
+                    code = "$num",
+                    title = TermCatalog.shortLabel(null, num, usePersian)
+                )
+            }
+        TermCatalog.sortTerms(merged)
     }
 
     LazyColumn(
@@ -398,6 +417,7 @@ fun TranscriptScreen(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -426,12 +446,13 @@ fun TranscriptScreen(
             }
         }
 
-        // Per-term Transcript Tables
-        items(state.terms.sortedBy { it.termNumber }, key = { it.termNumber }) { term ->
+        // Per-term Transcript Tables (sorted chronologically including Terms 5, 6, Summer)
+        items(sortedTerms, key = { it.termNumber }) { term ->
             val termCourses = state.courses.filter { it.actualTerm == term.termNumber }
             val stats = AcademicCalculator.calculateTermStats(term.termNumber, state.courses)
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -444,9 +465,10 @@ fun TranscriptScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            "ترم ${DigitFormatter.formatNumber(term.termNumber, usePersian)}: ${DigitFormatter.formatDigits(term.title, usePersian)}",
+                            TermCatalog.fullTitle(term, term.termNumber, usePersian),
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
                         )
                         Text(
                             "معدل: ${DigitFormatter.formatGpa(stats.gpa, usePersian)}",
@@ -495,6 +517,7 @@ fun TranscriptScreen(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -569,6 +592,7 @@ fun GpaSimulatorScreen(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -614,14 +638,16 @@ fun GpaSimulatorScreen(
         }
 
         // Goal Calculator Detail Cards
-        state.dashboardSummary?.goalResults?.let { goals ->
+        state.dashboardSummary?.let { summary ->
             item {
-                Text("جزئیات ماشین‌حساب هدف معدل (بر اساس ۷۱ واحد)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                val creditsCount = DigitFormatter.formatNumber(summary.totalCurriculumCredits, usePersian)
+                Text("جزئیات ماشین‌حساب هدف معدل (بر اساس $creditsCount واحد)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
-            items(goals) { goal ->
+            items(summary.goalResults) { goal ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -655,6 +681,7 @@ fun GpaSimulatorScreen(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -694,7 +721,8 @@ fun GpaSimulatorScreen(
             }
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -706,8 +734,9 @@ fun GpaSimulatorScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(course.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        val termInfo = state.terms.firstOrNull { it.termNumber == course.actualTerm }
                         Text(
-                            "ترم ${DigitFormatter.formatNumber(course.actualTerm, usePersian)} • ${DigitFormatter.formatNumber(course.credits, usePersian)} واحد • واقعی: ${DigitFormatter.formatGpa(course.grade, usePersian)}",
+                            "${TermCatalog.shortLabel(termInfo, course.actualTerm, usePersian)} • ${DigitFormatter.formatNumber(course.credits, usePersian)} واحد • واقعی: ${DigitFormatter.formatGpa(course.grade, usePersian)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -790,6 +819,7 @@ fun StudyTimerScreen(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -878,6 +908,7 @@ fun StudyTimerScreen(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {

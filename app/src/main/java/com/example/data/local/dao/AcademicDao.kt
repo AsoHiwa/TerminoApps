@@ -14,8 +14,13 @@ import com.example.data.local.entity.ExamEntity
 import com.example.data.local.entity.StudentProfileEntity
 import com.example.data.local.entity.StudySessionEntity
 import com.example.data.local.entity.TermEntity
+import com.example.domain.backup.BackupPayload
 import com.example.domain.excel.ExcelImportParser
 import com.example.domain.model.CourseStatus
+import com.example.domain.model.CourseType
+import com.example.domain.model.RepeatCoursePolicy
+import com.example.domain.model.TermType
+import com.example.domain.model.WeekParity
 import com.example.domain.planner.SmartCourseOffering
 import kotlinx.coroutines.flow.Flow
 
@@ -53,6 +58,12 @@ interface AcademicDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTerms(terms: List<TermEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTerm(term: TermEntity): Long
+
+    @Delete
+    suspend fun deleteTerm(term: TermEntity)
 
     // Courses
     @Query("SELECT * FROM courses WHERE profileId = :profileId ORDER BY actualTerm ASC, id ASC")
@@ -144,6 +155,140 @@ interface AcademicDao {
     @Query("DELETE FROM student_profiles")
     suspend fun deleteAllProfiles()
 
+    @Query("DELETE FROM courses WHERE profileId = :profileId")
+    suspend fun deleteCoursesForProfile(profileId: Long)
+
+    @Query("DELETE FROM terms WHERE profileId = :profileId AND termNumber > 4")
+    suspend fun deleteExtendedTermsForProfile(profileId: Long)
+
+    @Transaction
+    suspend fun deleteProfileCurriculum(profileId: Long) {
+        // ForeignKey CASCADE deletes course_attempts, class_schedules, and exams for each course.
+        deleteCoursesForProfile(profileId)
+        deleteExtendedTermsForProfile(profileId)
+        val profile = getProfileById(profileId)
+        if (profile != null && profile.currentTermNumber > 4) {
+            updateProfile(profile.copy(currentTermNumber = 1))
+        }
+    }
+
+    @Transaction
+    suspend fun replaceAllBackupDataAtomically(payload: BackupPayload): Long {
+        deleteAllProfiles()
+        var firstProfileId = 1L
+        payload.profiles.forEachIndexed { idx, p ->
+            val pid = insertProfile(
+                StudentProfileEntity(
+                    firstName = p.firstName,
+                    lastName = p.lastName,
+                    studentNumber = p.studentNumber,
+                    university = p.university,
+                    faculty = p.faculty,
+                    major = p.major,
+                    majorCode = p.majorCode,
+                    degreeLevel = p.degreeLevel,
+                    admissionType = p.admissionType,
+                    entryTerm = p.entryTerm,
+                    currentTermNumber = p.currentTermNumber.coerceAtLeast(1),
+                    maxCreditsLimit = p.maxCreditsLimit,
+                    personalTargetGpa = p.personalTargetGpa,
+                    defaultTargetGpa = p.defaultTargetGpa,
+                    repeatCoursePolicy = RepeatCoursePolicy.valueOf(p.repeatCoursePolicy),
+                    countFailedInRemaining = p.countFailedInRemaining
+                )
+            )
+            if (idx == 0) firstProfileId = pid
+            insertTerms(
+                p.terms.map {
+                    TermEntity(
+                        profileId = pid,
+                        termNumber = it.termNumber,
+                        code = it.code,
+                        title = it.title,
+                        termType = runCatching { TermType.valueOf(it.termType) }.getOrDefault(
+                            if (it.termNumber in 5..6) TermType.EXTENDED
+                            else if (it.termNumber >= 7) TermType.SUMMER
+                            else TermType.REGULAR
+                        )
+                    )
+                }
+            )
+            for (c in p.courses) {
+                val cid = insertCourse(
+                    CourseEntity(
+                        profileId = pid,
+                        courseCode = c.courseCode,
+                        name = c.name,
+                        type = CourseType.valueOf(c.type),
+                        credits = c.credits,
+                        recommendedTerm = c.recommendedTerm,
+                        actualTerm = c.actualTerm,
+                        status = CourseStatus.valueOf(c.status),
+                        grade = c.grade,
+                        attemptCount = c.attemptCount,
+                        notes = c.notes,
+                        professor = c.professor,
+                        prerequisites = c.prerequisites
+                    )
+                )
+                c.attempts.forEach { a ->
+                    insertAttempt(
+                        CourseAttemptEntity(
+                            courseId = cid,
+                            profileId = pid,
+                            termNumber = a.termNumber,
+                            attemptNumber = a.attemptNumber,
+                            grade = a.grade,
+                            status = CourseStatus.valueOf(a.status),
+                            recordedAtMillis = a.recordedAtMillis
+                        )
+                    )
+                }
+                c.schedules.forEach { s ->
+                    insertSchedule(
+                        ClassScheduleEntity(
+                            profileId = pid,
+                            courseId = cid,
+                            dayOfWeek = s.dayOfWeek,
+                            startMinutes = s.startMinutes,
+                            endMinutes = s.endMinutes,
+                            location = s.location,
+                            instructor = s.instructor,
+                            weekParity = runCatching { WeekParity.valueOf(s.weekParity) }.getOrDefault(WeekParity.ALL)
+                        )
+                    )
+                }
+                c.exams.forEach { e ->
+                    insertExam(
+                        ExamEntity(
+                            profileId = pid,
+                            courseId = cid,
+                            jalaliYear = e.jalaliYear,
+                            jalaliMonth = e.jalaliMonth,
+                            jalaliDay = e.jalaliDay,
+                            gregorianEpochDay = e.gregorianEpochDay,
+                            timeMinutes = e.timeMinutes,
+                            seatNumber = e.seatNumber,
+                            location = e.location,
+                            notes = e.notes
+                        )
+                    )
+                }
+            }
+            p.studySessions.forEach { st ->
+                insertStudySession(
+                    StudySessionEntity(
+                        profileId = pid,
+                        durationMinutes = st.durationMinutes,
+                        gregorianEpochDay = st.gregorianEpochDay,
+                        notes = st.notes
+                    )
+                )
+            }
+        }
+        return firstProfileId
+    }
+
     @Transaction
     suspend fun applySmartCoursePlan(
         profileId: Long,
@@ -151,7 +296,7 @@ interface AcademicDao {
         targetTermNumber: Int,
         replaceActiveTermInProgress: Boolean
     ): Int {
-        val termNum = targetTermNumber.coerceIn(1, 4)
+        val termNum = targetTermNumber.coerceAtLeast(1)
         val existingCourses = getCourses(profileId)
         val byId = existingCourses.associateBy { it.id }
         val byCode = existingCourses.filter { it.courseCode.isNotBlank() }
@@ -189,7 +334,7 @@ interface AcademicDao {
                         name = offer.courseName,
                         type = offer.type,
                         credits = offer.credits.coerceIn(1, 6),
-                        recommendedTerm = offer.recommendedTerm.coerceIn(1, 4),
+                        recommendedTerm = offer.recommendedTerm.coerceAtLeast(1),
                         actualTerm = termNum,
                         status = CourseStatus.IN_PROGRESS,
                         grade = null,

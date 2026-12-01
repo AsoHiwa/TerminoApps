@@ -37,6 +37,9 @@ interface AcademicDataRepository {
     suspend fun switchProfile(profileId: Long)
     suspend fun updateProfile(profile: StudentProfile)
     suspend fun deleteProfile(profile: StudentProfile)
+    suspend fun deleteCurrentProfileCurriculum(profileId: Long)
+    suspend fun addTerm(term: TermInfo): Long
+    suspend fun deleteTerm(term: TermInfo)
 
     suspend fun saveCourse(course: Course): Long
     suspend fun recordGrade(courseId: Long, grade: Double?, newTermNumber: Int? = null, asRetake: Boolean = false)
@@ -69,7 +72,9 @@ interface PreferencesRepository {
     suspend fun setFontScale(scale: Float)
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun setAppLockPin(pin: String?)
+    suspend fun verifyAppLockPin(candidatePin: String): Boolean
     suspend fun setBiometricLockEnabled(enabled: Boolean)
+    suspend fun setOcrImportTipSeen(seen: Boolean)
     suspend fun updateReminderSettings(settings: ReminderSettings)
 }
 

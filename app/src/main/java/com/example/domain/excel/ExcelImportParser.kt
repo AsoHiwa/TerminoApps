@@ -340,19 +340,25 @@ object ExcelImportParser {
         val direct = norm.toIntOrNull()
         if (direct != null) {
             return when (direct) {
-                in 1..4 -> direct
+                in 1..8 -> direct
                 51, 4051 -> 1
                 52, 4052 -> 2
                 61, 4061 -> 3
                 62, 4062 -> 4
+                71, 4071 -> 5
+                72, 4072 -> 6
+                53, 63, 73, 4053, 4063, 4073 -> 7
                 else -> null
             }
         }
         return when {
+            norm.contains("تابستان") -> 7
             norm.contains("اول") || norm.contains("1") || norm.contains("051") -> 1
             norm.contains("دوم") || norm.contains("2") || norm.contains("052") -> 2
             norm.contains("سوم") || norm.contains("3") || norm.contains("061") -> 3
             norm.contains("چهارم") || norm.contains("4") || norm.contains("062") -> 4
+            norm.contains("پنجم") || norm.contains("5") || norm.contains("071") -> 5
+            norm.contains("ششم") || norm.contains("6") || norm.contains("072") -> 6
             else -> null
         }
     }

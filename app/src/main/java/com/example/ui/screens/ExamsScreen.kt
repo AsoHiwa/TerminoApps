@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -271,6 +272,14 @@ private fun ExamCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            width = if (isDense) 1.25.dp else 1.dp,
+            color = if (isDense) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.50f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
+            }
+        ),
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth()
     ) {

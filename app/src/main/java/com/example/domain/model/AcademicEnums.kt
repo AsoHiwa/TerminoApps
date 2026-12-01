@@ -51,3 +51,10 @@ enum class GoalStatus(val titleFa: String) {
     POSSIBLE("رسیدن به هدف ممکن است"),
     IMPOSSIBLE("رسیدن به هدف غیرممکن است")
 }
+
+enum class TermType(val titleFa: String, val badgeFa: String) {
+    REGULAR("عادی", "عادی"),
+    EXTENDED("سنوات اضافه / کمیسیون", "سنوات اضافه"),
+    SUMMER("ترم تابستان", "تابستان")
+}
+

@@ -29,12 +29,24 @@ data class UpcomingExamWidgetItem(
     val urgency: ExamUrgency
 )
 
+enum class ClassDisplayMode(val code: Int, val titleFa: String) {
+    ALL_UPCOMING(0, "چند کلاس بعدی"),
+    CURRENT_OR_NEXT(1, "کلاس فعلی یا بعدی"),
+    NEXT_ONLY(2, "فقط کلاس بعدی");
+
+    companion object {
+        fun fromCode(code: Int?): ClassDisplayMode =
+            entries.firstOrNull { it.code == code } ?: ALL_UPCOMING
+    }
+}
+
 data class UpcomingClassWidgetItem(
     val courseName: String,
     val dayName: String,
     val isToday: Boolean,
     val isTomorrow: Boolean,
     val isOngoing: Boolean = false,
+    val isFinishedToday: Boolean = false,
     val startTimeText: String,
     val endTimeText: String,
     val timeRangeText: String,
@@ -62,7 +74,7 @@ object WidgetScheduleCalculator {
         )
         return dated
             .filter { !it.isPast && it.daysRemaining != null }
-            .take(maxCount.coerceIn(1, 2))
+            .take(maxCount.coerceAtLeast(1))
             .map { item ->
                 val days = item.daysRemaining ?: 0L
                 val jDate = JalaliDate(
@@ -184,6 +196,7 @@ object WidgetScheduleCalculator {
                 isToday = best.dayOffset == 0,
                 isTomorrow = best.dayOffset == 1,
                 isOngoing = best.isOngoing,
+                isFinishedToday = false,
                 startTimeText = startStr,
                 endTimeText = endStr,
                 timeRangeText = "$startStr تا $endStr",
@@ -194,6 +207,90 @@ object WidgetScheduleCalculator {
                 location = sched.location,
                 instructor = sched.instructor
             )
+        }
+    }
+
+    /**
+     * Builds a chronological timeline for the Class Widget:
+     * includes today's recently finished classes (marked [isFinishedToday] = true so Expanded widgets
+     * can display them dimmed above active/upcoming classes) followed by ongoing + upcoming classes.
+     */
+    fun buildClassTimeline(
+        schedules: List<ClassSchedule>,
+        coursesById: Map<Long, Course>,
+        today: LocalDate = LocalDate.now(),
+        nowTime: LocalTime = LocalTime.now(),
+        maxUpcomingCount: Int = 5,
+        usePersianDigits: Boolean = true
+    ): List<UpcomingClassWidgetItem> {
+        if (schedules.isEmpty()) return emptyList()
+        val todayIr = JalaliCalendar.toIranianDayIndex(today.dayOfWeek)
+        val nowMinutes = nowTime.hour * 60 + nowTime.minute
+
+        val finishedToday = schedules
+            .filter { it.dayOfWeek == todayIr && it.endMinutes <= nowMinutes }
+            .sortedBy { it.startMinutes }
+            .map { sched ->
+                val startStr = DigitFormatter.formatTime(sched.startMinutes, usePersianDigits)
+                val endStr = DigitFormatter.formatTime(sched.endMinutes, usePersianDigits)
+                UpcomingClassWidgetItem(
+                    courseName = coursesById[sched.courseId]?.name ?: "کلاس درسی",
+                    dayName = JalaliCalendar.dayName(sched.dayOfWeek),
+                    isToday = true,
+                    isTomorrow = false,
+                    isOngoing = false,
+                    isFinishedToday = true,
+                    startTimeText = startStr,
+                    endTimeText = endStr,
+                    timeRangeText = "$startStr تا $endStr",
+                    remainingText = "پایان یافته",
+                    shortRemainingBadge = "برگزار شد",
+                    minutesUntilStart = -((nowMinutes - sched.endMinutes).coerceAtLeast(1)),
+                    minutesRemainingInClass = 0,
+                    location = sched.location,
+                    instructor = sched.instructor
+                )
+            }
+
+        val upcoming = findUpcomingClasses(
+            schedules = schedules,
+            coursesById = coursesById,
+            today = today,
+            nowTime = nowTime,
+            maxCount = maxUpcomingCount,
+            usePersianDigits = usePersianDigits
+        )
+
+        return finishedToday + upcoming
+    }
+
+    fun selectClassesForDisplay(
+        upcoming: List<UpcomingClassWidgetItem>,
+        timeline: List<UpcomingClassWidgetItem>,
+        mode: ClassDisplayMode,
+        maxRows: Int,
+        allowFinishedToday: Boolean
+    ): List<UpcomingClassWidgetItem> {
+        val safeMax = maxRows.coerceAtLeast(1)
+        return when (mode) {
+            ClassDisplayMode.CURRENT_OR_NEXT -> {
+                val activeOrFirst = upcoming.firstOrNull()
+                listOfNotNull(activeOrFirst)
+            }
+            ClassDisplayMode.NEXT_ONLY -> {
+                val nextOnly = upcoming.firstOrNull { !it.isOngoing } ?: upcoming.firstOrNull()
+                listOfNotNull(nextOnly)
+            }
+            ClassDisplayMode.ALL_UPCOMING -> {
+                if (allowFinishedToday && safeMax >= 3) {
+                    val finished = timeline.filter { it.isFinishedToday }.takeLast(1)
+                    val restLimit = (safeMax - finished.size).coerceAtLeast(1)
+                    val remaining = upcoming.take(restLimit)
+                    if (remaining.isEmpty()) finished.take(safeMax) else (finished + remaining).take(safeMax)
+                } else {
+                    upcoming.take(safeMax)
+                }
+            }
         }
     }
 

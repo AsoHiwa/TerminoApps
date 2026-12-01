@@ -423,9 +423,9 @@ class SmartPlannerAndMigrationTest {
         rawHelper.writableDatabase.close()
         rawHelper.close()
 
-        // 2. Open with Room v2 + MIGRATION_1_2 and confirm all v1 records survive intact
+        // 2. Open with Room v3 via MIGRATION_1_2 + MIGRATION_2_3 and confirm all v1 records survive intact
         val migratedDb = Room.databaseBuilder(context, AcademicDatabase::class.java, dbName)
-            .addMigrations(AcademicDatabase.MIGRATION_1_2)
+            .addMigrations(AcademicDatabase.MIGRATION_1_2, AcademicDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
         try {

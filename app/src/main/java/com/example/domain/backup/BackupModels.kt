@@ -1,6 +1,7 @@
 package com.example.domain.backup
 
 import com.example.domain.model.RepeatCoursePolicy
+import com.example.domain.model.TermType
 import com.example.domain.model.WeekParity
 import kotlinx.serialization.Serializable
 
@@ -11,12 +12,30 @@ import kotlinx.serialization.Serializable
 data class BackupPayload(
     val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
     val exportedAtMillis: Long = 0L,
-    val profiles: List<BackupProfile> = emptyList()
+    val profiles: List<BackupProfile> = emptyList(),
+    val settingsSnapshot: BackupSettingsSnapshot? = null
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
     }
 }
+
+@Serializable
+data class BackupSettingsSnapshot(
+    val themeMode: String = "DARK",
+    val selectedFont: String = "VAZIRMATN",
+    val usePersianDigits: Boolean = true,
+    val fontScale: Float = 1.0f,
+    val examRemindersEnabled: Boolean = true,
+    val classRemindersEnabled: Boolean = true,
+    val classReminderMinutesBefore: Int = 30,
+    val gradeRemindersEnabled: Boolean = true,
+    val gradeReminderDaysAfter: Int = 3,
+    val alarmSoundEnabled: Boolean = true,
+    val quietHoursEnabled: Boolean = false,
+    val quietStartMinutes: Int = 23 * 60,
+    val quietEndMinutes: Int = 7 * 60
+)
 
 @Serializable
 data class BackupProfile(
@@ -45,7 +64,8 @@ data class BackupProfile(
 data class BackupTerm(
     val termNumber: Int,
     val code: String,
-    val title: String
+    val title: String,
+    val termType: String = TermType.REGULAR.name
 )
 
 @Serializable

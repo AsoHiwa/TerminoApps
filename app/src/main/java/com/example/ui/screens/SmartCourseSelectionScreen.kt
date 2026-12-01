@@ -24,18 +24,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.rounded.TableView
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -73,6 +73,8 @@ import com.example.domain.calendar.DigitFormatter
 import com.example.domain.calendar.JalaliCalendar
 import com.example.domain.calendar.JalaliDate
 import com.example.domain.model.CourseStatus
+import com.example.domain.model.TermCatalog
+import com.example.domain.model.TermInfo
 import com.example.domain.model.WeekParity
 import com.example.domain.planner.ConflictCheckMode
 import com.example.domain.planner.ParsedSmartOfferingRow
@@ -215,7 +217,7 @@ fun SmartCourseSelectionScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmartSourceButton(
                             label = "چارت باقیمانده",
-                            icon = Icons.Rounded.PlaylistAddCheck,
+                            icon = Icons.AutoMirrored.Rounded.PlaylistAddCheck,
                             onClick = onLoadRemainingCourses,
                             modifier = Modifier.weight(1f).testTag("smart_load_remaining_button")
                         )
@@ -353,18 +355,26 @@ fun SmartCourseSelectionScreen(
                         )
                     }
 
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text("ترم مقصد ثبت:", style = MaterialTheme.typography.bodyMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            (1..4).forEach { term ->
+                        val termChoices = remember(uiState.terms) {
+                            val base = if (uiState.terms.isNotEmpty()) uiState.terms else {
+                                (1..4).map { TermInfo(termNumber = it, code = "$it", title = "ترم $it") }
+                            }
+                            TermCatalog.sortTerms(base)
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            termChoices.forEach { term ->
                                 FilterChip(
-                                    selected = plannerState.targetTermNumber == term,
-                                    onClick = { onTargetTermChange(term) },
-                                    label = { Text("ترم ${DigitFormatter.formatNumber(term, usePersian)}") }
+                                    selected = plannerState.targetTermNumber == term.termNumber,
+                                    onClick = { onTargetTermChange(term.termNumber) },
+                                    label = { Text(TermCatalog.shortLabel(term, term.termNumber, usePersian)) }
                                 )
                             }
                         }
@@ -392,7 +402,7 @@ fun SmartCourseSelectionScreen(
                     onClick = { showCompareDialog = true },
                     modifier = Modifier.fillMaxWidth().testTag("smart_open_compare_button")
                 ) {
-                    Icon(Icons.Rounded.CompareArrows, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.CompareArrows, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("مقایسه پیشنهادهای انتخابی (${DigitFormatter.formatNumber(plannerState.compareRanks[0], usePersian)} و ${DigitFormatter.formatNumber(plannerState.compareRanks[1], usePersian)})")
                 }

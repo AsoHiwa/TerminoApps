@@ -55,9 +55,9 @@ class TerminoUpgradesTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `version bumped to 1_1_0 and versionCode 4`() {
-        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
-        assertEquals(4, BuildConfig.VERSION_CODE)
+    fun `version bumped to 1_2_0 and versionCode 5`() {
+        assertEquals("1.2.0", BuildConfig.VERSION_NAME)
+        assertEquals(5, BuildConfig.VERSION_CODE)
         assertEquals("com.aistudio.unichart.rmkxpq", BuildConfig.APPLICATION_ID)
     }
 
@@ -453,10 +453,25 @@ class TerminoUpgradesTest {
                 faculty = "دانشکده پسران ارومیه",
                 major = "مهندسی حرفه‌ای کامپیوتر – نرم‌افزار"
             )
-            val terms = (1..4).map {
-                com.example.domain.model.TermInfo(id = it.toLong(), profileId = 1L, termNumber = it, code = "05$it", title = "ترم $it")
+            val terms = (1..6).map { num ->
+                com.example.domain.model.TermInfo(
+                    id = num.toLong(),
+                    profileId = 1L,
+                    termNumber = num,
+                    code = when (num) {
+                        1 -> "051"
+                        2 -> "052"
+                        3 -> "061"
+                        4 -> "062"
+                        5 -> "071"
+                        else -> "072"
+                    },
+                    title = if (num >= 5) "ترم $num (سنوات)" else "ترم $num",
+                    termType = if (num >= 5) com.example.domain.model.TermType.EXTENDED else com.example.domain.model.TermType.REGULAR
+                )
             }
-            val courses = (1..28).map { idx ->
+            val courses = (1..72).map { idx ->
+                val termNum = ((idx - 1) / 12) + 1
                 Course(
                     id = idx.toLong(),
                     profileId = 1L,
@@ -464,17 +479,17 @@ class TerminoUpgradesTest {
                     name = "درس تخصصی نمونه شماره $idx",
                     type = CourseType.SPECIALIZED,
                     credits = if (idx % 3 == 0) 2 else 3,
-                    recommendedTerm = ((idx - 1) / 7) + 1,
-                    actualTerm = ((idx - 1) / 7) + 1,
+                    recommendedTerm = termNum,
+                    actualTerm = termNum,
                     status = when {
-                        idx <= 18 -> CourseStatus.PASSED
-                        idx == 19 -> CourseStatus.FAILED
-                        idx <= 25 -> CourseStatus.IN_PROGRESS
+                        idx <= 52 -> CourseStatus.PASSED
+                        idx == 53 -> CourseStatus.FAILED
+                        idx <= 64 -> CourseStatus.IN_PROGRESS
                         else -> CourseStatus.NOT_TAKEN
                     },
                     grade = when {
-                        idx <= 18 -> 17.5
-                        idx == 19 -> 8.25
+                        idx <= 52 -> 17.5
+                        idx == 53 -> 8.25
                         else -> null
                     }
                 )
@@ -499,5 +514,28 @@ class TerminoUpgradesTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun `onboarding screen supports 8 interactive steps with skip and final start button`() {
+        var completed = false
+        composeRule.setContent {
+            ChartTahsiliTheme {
+                com.example.ui.screens.OnboardingScreen(onComplete = { completed = true })
+            }
+        }
+
+        composeRule.onNodeWithTag("onboarding_skip_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding_pager").assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding_next_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding_start_button").assertDoesNotExist()
+
+        repeat(7) {
+            composeRule.onNodeWithTag("onboarding_next_button").performClick()
+            composeRule.waitForIdle()
+        }
+
+        composeRule.onNodeWithTag("onboarding_start_button").assertIsDisplayed().performClick()
+        assertTrue(completed)
     }
 }

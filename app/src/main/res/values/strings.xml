@@ -1,7 +1,9 @@
 <resources>
     <string name="app_name">ترمینو</string>
-    <string name="widget_exam_name">آزمون پیش رو</string>
-    <string name="widget_exam_description">نمایش شمارش معکوس یک یا دو آزمون پیش رو با تاریخ، ساعت، مکان و شماره صندلی</string>
-    <string name="widget_class_name">کلاس‌های پیش‌رو</string>
-    <string name="widget_class_description">نمایش سه کلاس پیش‌رو همراه با نام درس، استاد، مکان، ساعت و تشخیص کلاس در حال برگزاری</string>
+    <string name="widget_exam_name">امتحان بعدی</string>
+    <string name="widget_exam_description">نمایش شمارش معکوس یک یا دو امتحان بعدی با تاریخ، ساعت، مکان و شماره صندلی</string>
+    <string name="widget_class_name">کلاس‌های بعدی</string>
+    <string name="widget_class_description">نمایش برنامه کلاس‌های بعدی و در حال برگزاری با نام درس، استاد، مکان و خط زمانی</string>
+    <string name="widget_progress_name">معدل و پیشرفت تحصیلی</string>
+    <string name="widget_progress_description">نمایش معدل ترم جاری، مقایسه با ترم قبل، معدل کل، درصد پیشرفت و واحدهای گذرانده</string>
 </resources>

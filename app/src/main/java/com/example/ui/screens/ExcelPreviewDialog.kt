@@ -459,12 +459,22 @@ private fun EditExcelRowDialog(
                     }
                 }
                 Text("ترم", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (1..4).forEach { term ->
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val termOptions = listOf(1, 2, 3, 4, 5, 6, 7)
+                    termOptions.forEach { term ->
+                        val labelText = when (term) {
+                            5 -> "ترم ${DigitFormatter.formatNumber(5, usePersianDigits)} (سنوات)"
+                            6 -> "ترم ${DigitFormatter.formatNumber(6, usePersianDigits)} (سنوات)"
+                            7 -> "ترم تابستان"
+                            else -> "ترم ${DigitFormatter.formatNumber(term, usePersianDigits)}"
+                        }
                         FilterChip(
                             selected = selectedTerm == term,
                             onClick = { selectedTerm = term },
-                            label = { Text("ترم ${DigitFormatter.formatNumber(term, usePersianDigits)}") }
+                            label = { Text(labelText) }
                         )
                     }
                 }

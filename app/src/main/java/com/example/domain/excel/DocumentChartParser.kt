@@ -315,17 +315,20 @@ object DocumentChartParser {
             }
         }
 
-        // Infer integer credits (1..6), integer grade (0..20), and term (1..4 or 051/4051..)
+        // Infer integer credits (1..6), integer grade (0..20), and term (1..8 or 051/4051/071..)
         for (num in numericCandidates) {
             val intVal = num.toInt()
             val isWhole = abs(num - intVal) < 1e-6
             when {
-                isWhole && intVal in listOf(51, 52, 61, 62, 4031, 4032, 4041, 4042, 4051, 4052, 4061, 4062) -> {
+                isWhole && intVal in listOf(51, 52, 53, 61, 62, 63, 71, 72, 4031, 4032, 4041, 4042, 4051, 4052, 4061, 4062, 4071, 4072) -> {
                     termNum = when (intVal % 100) {
                         51, 31, 41 -> 1
                         52, 32, 42 -> 2
                         61 -> 3
                         62 -> 4
+                        71 -> 5
+                        72 -> 6
+                        53, 63 -> 7
                         else -> 1
                     }
                 }
@@ -335,7 +338,7 @@ object DocumentChartParser {
                 grade == null && num in 0.0..20.0 -> {
                     grade = num
                 }
-                isWhole && termNum == null && intVal in 1..4 -> {
+                isWhole && termNum == null && intVal in 1..8 -> {
                     termNum = intVal
                 }
             }
@@ -390,7 +393,7 @@ object DocumentChartParser {
         val isDupInChart = (normCode.isNotEmpty() && normCode in existingByCode) || (normName in existingByName)
 
         val finalCredits = (credits ?: 2).coerceIn(1, 6)
-        val finalTerm = (termNum ?: 1).coerceIn(1, 4)
+        val finalTerm = (termNum ?: 1).coerceAtLeast(1)
 
         val notice = buildString {
             append("استخراج‌شده از ${sourceType.badgeFa}")

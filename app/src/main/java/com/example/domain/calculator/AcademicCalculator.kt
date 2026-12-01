@@ -17,6 +17,8 @@ import com.example.domain.model.RepeatCoursePolicy
 import com.example.domain.model.ScheduleConflict
 import com.example.domain.model.SimulationRow
 import com.example.domain.model.StudentProfile
+import com.example.domain.model.TermCatalog
+import com.example.domain.model.TermInfo
 import com.example.domain.model.TermStats
 import com.example.domain.model.WeekParity
 import java.time.LocalDate
@@ -404,14 +406,18 @@ object AcademicCalculator {
         courses: List<Course>,
         attempts: List<CourseAttempt>,
         exams: List<ExamInfo>,
-        todayEpochDay: Long
+        todayEpochDay: Long,
+        terms: List<TermInfo> = emptyList()
     ): DashboardSummary {
-        val termStats = (1..4).map { term -> calculateTermStats(term, courses) }
-        val currentTermStats = termStats.firstOrNull { it.termNumber == profile.currentTermNumber }
-            ?: calculateTermStats(profile.currentTermNumber, courses)
-        val previousTermStats = if (profile.currentTermNumber > 1) {
-            termStats.firstOrNull { it.termNumber == profile.currentTermNumber - 1 }
-        } else null
+        val termsByNumber = terms.associateBy { it.termNumber }
+        val allTermNumbers = ((1..4) + terms.map { it.termNumber } + courses.map { it.actualTerm } + profile.currentTermNumber)
+            .filter { it >= 1 }
+            .distinct()
+            .sortedWith(compareBy<Int> { TermCatalog.sortKey(termsByNumber[it], it) }.thenBy { it })
+        val termStats = allTermNumbers.map { term -> calculateTermStats(term, courses) }
+        val currentIdx = termStats.indexOfFirst { it.termNumber == profile.currentTermNumber }
+        val currentTermStats = if (currentIdx >= 0) termStats[currentIdx] else calculateTermStats(profile.currentTermNumber, courses)
+        val previousTermStats = if (currentIdx > 0) termStats[currentIdx - 1] else null
 
         val cumulativeGpa = calculateCumulativeGpa(courses, attempts, profile.repeatCoursePolicy)
         val cumulativeLevel = getGpaLevel(cumulativeGpa)

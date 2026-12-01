@@ -474,7 +474,7 @@ class ScheduleImageExporter @Inject constructor(
         drawPosterBackground(canvas, totalHeight)
 
         val primaryStat = if (upcomingCount > 0) {
-            "${DigitFormatter.formatNumber(upcomingCount, usePersianDigits)} امتحان پیش‌رو"
+            "${DigitFormatter.formatNumber(upcomingCount, usePersianDigits)} امتحان بعدی"
         } else {
             "${DigitFormatter.formatNumber(totalExams, usePersianDigits)} امتحان ثبت‌شده"
         }

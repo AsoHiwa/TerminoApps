@@ -25,8 +25,8 @@ import com.example.data.local.entity.TermEntity
         ExamEntity::class,
         StudySessionEntity::class
     ],
-    version = 2,
-    exportSchema = false
+    version = 3,
+    exportSchema = true
 )
 @TypeConverters(AcademicConverters::class)
 abstract class AcademicDatabase : RoomDatabase() {
@@ -36,6 +36,12 @@ abstract class AcademicDatabase : RoomDatabase() {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE courses ADD COLUMN prerequisites TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE terms ADD COLUMN termType TEXT NOT NULL DEFAULT 'REGULAR'")
             }
         }
     }

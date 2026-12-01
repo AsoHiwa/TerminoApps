@@ -15,6 +15,7 @@ import com.example.domain.model.RepeatCoursePolicy
 import com.example.domain.model.StudentProfile
 import com.example.domain.model.StudySession
 import com.example.domain.model.TermInfo
+import com.example.domain.model.TermType
 import com.example.domain.model.WeekParity
 
 @Entity(tableName = "student_profiles")
@@ -55,7 +56,8 @@ data class TermEntity(
     val profileId: Long,
     val termNumber: Int,
     val code: String,
-    val title: String
+    val title: String,
+    val termType: TermType = TermType.REGULAR
 )
 
 @Entity(
@@ -193,6 +195,10 @@ class AcademicConverters {
 
     @TypeConverter fun fromWeekParity(v: WeekParity): String = v.name
     @TypeConverter fun toWeekParity(v: String): WeekParity = WeekParity.valueOf(v)
+
+    @TypeConverter fun fromTermType(v: TermType): String = v.name
+    @TypeConverter fun toTermType(v: String): TermType =
+        runCatching { TermType.valueOf(v) }.getOrDefault(TermType.REGULAR)
 }
 
 fun StudentProfileEntity.toDomain() = StudentProfile(
@@ -235,8 +241,8 @@ fun StudentProfile.toEntity() = StudentProfileEntity(
     countFailedInRemaining = countFailedInRemaining
 )
 
-fun TermEntity.toDomain() = TermInfo(id, profileId, termNumber, code, title)
-fun TermInfo.toEntity() = TermEntity(id, profileId, termNumber, code, title)
+fun TermEntity.toDomain() = TermInfo(id, profileId, termNumber, code, title, termType)
+fun TermInfo.toEntity() = TermEntity(id, profileId, termNumber, code, title, termType)
 
 fun CourseEntity.toDomain() = Course(
     id, profileId, courseCode, name, type, credits, recommendedTerm, actualTerm, status, grade, attemptCount, notes, professor, prerequisites

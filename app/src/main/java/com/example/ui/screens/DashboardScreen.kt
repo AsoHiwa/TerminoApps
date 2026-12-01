@@ -87,6 +87,7 @@ import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.StatusPassedColor
 import com.example.ui.theme.gpaTierColor
 import com.example.ui.viewmodel.MainUiState
+import com.example.widget.WidgetVisualRenderer
 
 @Composable
 fun DashboardScreen(
@@ -405,111 +406,7 @@ fun DashboardScreen(
             }
         }
 
-        // 3. Ergonomic Quick Actions Dock
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                QuickActionTile(
-                    title = "کارنامه PDF",
-                    icon = Icons.Rounded.Assessment,
-                    onClick = onNavigateToTranscript,
-                    modifier = Modifier.weight(1f)
-                )
-                QuickActionTile(
-                    title = "شبیه‌ساز",
-                    icon = Icons.Rounded.AutoGraph,
-                    onClick = onNavigateToSimulator,
-                    modifier = Modifier.weight(1f)
-                )
-                QuickActionTile(
-                    title = "باقیمانده‌ها",
-                    icon = Icons.Rounded.PendingActions,
-                    onClick = onNavigateToRemaining,
-                    modifier = Modifier.weight(1f)
-                )
-                QuickActionTile(
-                    title = "تایمر مطالعه",
-                    icon = Icons.Rounded.Timer,
-                    onClick = onNavigateToStudyTimer,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // 3b. Smart Course Selection Glassmorphic Shortcut Banner
-        item {
-            val smartBannerGradient = if (isDark) {
-                listOf(
-                    Color(0xFF1A2233).copy(alpha = 0.92f),
-                    Color(0xFF28200D).copy(alpha = 0.86f)
-                )
-            } else {
-                listOf(
-                    Color(0xFF0B4D5C).copy(alpha = 0.11f),
-                    Color(0xFF0E7490).copy(alpha = 0.16f)
-                )
-            }
-            Card(
-                onClick = onNavigateToSmartCourseSelection,
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(
-                    width = 1.15.dp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.52f else 0.38f)
-                ),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("dashboard_smart_course_selection")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Brush.horizontalGradient(smartBannerGradient))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = "انتخاب واحد هوشمند",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "انتخاب واحد هوشمند",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "چیدمان بدون تداخل کلاس و امتحان با کمترین روز حضور",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
-
-        // 4. Upcoming / Ongoing Class Card (Harmonized with Blue-Cyan-Navy Class Widget)
+        // 3. Upcoming / Ongoing Class Card (Harmonized with Blue-Cyan-Navy Class Widget)
         if (upcomingClass != null) {
             item {
                 UpcomingClassDashboardCard(
@@ -520,7 +417,7 @@ fun DashboardScreen(
             }
         }
 
-        // 5. Next Exam Spotlight Card (Harmonized with Orange-Coral-Purple Exam Widget)
+        // 4. Next Exam Spotlight Card (Harmonized with Orange-Coral-Purple Exam Widget)
         item {
             val next = summary.nextExam
             val daysRemaining = next?.daysRemaining
@@ -578,7 +475,7 @@ fun DashboardScreen(
                             daysRemaining == 0L -> "فوری • امروز"
                             daysRemaining == 1L -> "فوری • فردا"
                             daysRemaining != null && daysRemaining <= 3L -> "نزدیک"
-                            else -> "برنامه پیش‌رو"
+                            else -> "برنامه بعدی"
                         }
                         val countdownMain = when (daysRemaining) {
                             null -> "—"
@@ -667,14 +564,9 @@ fun DashboardScreen(
                                 }
 
                                 val examRingProgress by animateFloatAsState(
-                                    targetValue = when {
-                                        daysRemaining == null -> 0.2f
-                                        daysRemaining <= 0L -> 1f
-                                        daysRemaining == 1L -> 0.92f
-                                        daysRemaining <= 3L -> 0.78f
-                                        daysRemaining <= 7L -> 0.60f
-                                        else -> (1f - (daysRemaining / 45f)).coerceIn(0.22f, 0.45f)
-                                    },
+                                    targetValue = daysRemaining?.let {
+                                        WidgetVisualRenderer.calculateThirtyDayRingFraction(it)
+                                    } ?: 0.2f,
                                     animationSpec = tween(durationMillis = 700),
                                     label = "exam_ring_progress"
                                 )
@@ -801,7 +693,7 @@ fun DashboardScreen(
                                         text = if (summary.undatedExamsCount > 0) {
                                             "${DigitFormatter.formatNumber(summary.undatedExamsCount, usePersian)} امتحان بدون تاریخ ثبت شده است"
                                         } else {
-                                            "امتحان پیش‌رویی با تاریخ مشخص وجود ندارد"
+                                            "امتحان بعدی با تاریخ مشخص وجود ندارد"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -814,6 +706,159 @@ fun DashboardScreen(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Ergonomic Quick Actions Dock
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickActionTile(
+                    title = "کارنامه PDF",
+                    icon = Icons.Rounded.Assessment,
+                    onClick = onNavigateToTranscript,
+                    modifier = Modifier.weight(1f)
+                )
+                QuickActionTile(
+                    title = "شبیه‌ساز",
+                    icon = Icons.Rounded.AutoGraph,
+                    onClick = onNavigateToSimulator,
+                    modifier = Modifier.weight(1f)
+                )
+                QuickActionTile(
+                    title = "باقیمانده‌ها",
+                    icon = Icons.Rounded.PendingActions,
+                    onClick = onNavigateToRemaining,
+                    modifier = Modifier.weight(1f)
+                )
+                QuickActionTile(
+                    title = "تایمر مطالعه",
+                    icon = Icons.Rounded.Timer,
+                    onClick = onNavigateToStudyTimer,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // 5b. 3D Glassmorphic Smart Course Selection Shortcut Banner
+        item {
+            val smartBannerGradient = if (isDark) {
+                listOf(
+                    Color(0xFF1A2438).copy(alpha = 0.95f),
+                    Color(0xFF1E1F2A).copy(alpha = 0.92f),
+                    Color(0xFF2B220F).copy(alpha = 0.90f)
+                )
+            } else {
+                listOf(
+                    Color(0xFFE6F4F7),
+                    Color(0xFFD6EEF3),
+                    Color(0xFFF6EFE0)
+                )
+            }
+            val bevelHighlightBrush = Brush.linearGradient(
+                colors = if (isDark) {
+                    listOf(
+                        Color(0x80FFFFFF),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                        Color(0x22FFFFFF)
+                    )
+                } else {
+                    listOf(
+                        Color(0xCCFFFFFF),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                        Color(0x550E7490)
+                    )
+                }
+            )
+            Card(
+                onClick = onNavigateToSmartCourseSelection,
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                border = BorderStroke(width = 1.25.dp, brush = bevelHighlightBrush),
+                elevation = CardDefaults.cardElevation(
+                    defaultElevation = if (isDark) 4.dp else 3.dp,
+                    pressedElevation = 1.dp
+                ),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("dashboard_smart_course_selection")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.linearGradient(smartBannerGradient))
+                        .drawBehind {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        if (isDark) Color(0x33F5B700) else Color(0x280E7490),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width * 0.88f, size.height * 0.25f),
+                                    radius = size.maxDimension * 0.45f
+                                ),
+                                radius = size.maxDimension * 0.45f,
+                                center = Offset(size.width * 0.88f, size.height * 0.25f)
+                            )
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 15.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.20f else 0.14f),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.55f else 0.35f)
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = "انتخاب واحد هوشمند",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = "انتخاب واحد هوشمند",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "چیدمان بدون تداخل کلاس و امتحان با کمترین روز حضور",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            shape = CircleShape,
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -1359,7 +1404,7 @@ private fun UpcomingClassDashboardCard(
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = "کلاس پیش‌رو",
+                                    text = "کلاس بعدی",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = accent,
                                     fontWeight = FontWeight.Bold

@@ -22,13 +22,16 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -161,13 +164,13 @@ fun ChartAppShell(
             return@ChartTahsiliTheme
         }
 
-        val pin = state.settings.appLockPin
-        if (!pin.isNullOrEmpty() && !isUnlocked) {
+        if (state.settings.hasAppLockPin && !isUnlocked) {
             AppLockScreen(
-                expectedPin = pin,
+                pinLength = state.settings.appLockPinLength,
                 biometricEnabled = state.settings.biometricLockEnabled,
                 usePersianDigits = state.settings.usePersianDigits,
                 onRequestBiometric = { onRequestBiometric { viewModel.unlockApp() } },
+                onVerifyPin = viewModel::verifyAppLockPin,
                 onUnlocked = { viewModel.unlockApp() }
             )
             return@ChartTahsiliTheme
@@ -188,7 +191,7 @@ fun ChartAppShell(
 
         val screenTitle = when {
             currentDestination?.hasRoute(DashboardRoute::class) == true -> "ترمینو • داشبورد"
-            currentDestination?.hasRoute(CurriculumRoute::class) == true -> "چارت درسی ۴ ترمه"
+            currentDestination?.hasRoute(CurriculumRoute::class) == true -> "چارت درسی"
             currentDestination?.hasRoute(ScheduleRoute::class) == true -> "برنامه هفتگی"
             currentDestination?.hasRoute(ExamsRoute::class) == true -> "امتحانات"
             currentDestination?.hasRoute(ToolsHubRoute::class) == true -> "ابزارها و امکانات"
@@ -218,6 +221,7 @@ fun ChartAppShell(
         LaunchedEffect(deepLinkTarget, splashDone, state.isLoading, state.settings.onboardingCompleted, isUnlocked) {
             if (!deepLinkTarget.isNullOrBlank()) {
                 when (deepLinkTarget) {
+                    com.example.MainActivity.NAV_TARGET_DASHBOARD -> navigateTopLevel(DashboardRoute)
                     com.example.MainActivity.NAV_TARGET_EXAMS -> navigateTopLevel(ExamsRoute)
                     com.example.MainActivity.NAV_TARGET_SCHEDULE -> navigateTopLevel(ScheduleRoute)
                 }
@@ -262,16 +266,40 @@ fun ChartAppShell(
             },
             bottomBar = {
                 if (!useRail && isTopLevel) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        topLevelDestinations.forEach { dest ->
-                            val selected = currentDestination?.hasRoute(dest.route::class) == true
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateTopLevel(dest.route) },
-                                icon = { Icon(dest.icon, contentDescription = dest.label) },
-                                label = { Text(dest.label, maxLines = 1) },
-                                modifier = Modifier.testTag(dest.testTag)
-                            )
+                    val navContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                    val navItemColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Column {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                        )
+                        NavigationBar(
+                            containerColor = navContainerColor,
+                            tonalElevation = 2.dp
+                        ) {
+                            topLevelDestinations.forEach { dest ->
+                                val selected = currentDestination?.hasRoute(dest.route::class) == true
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateTopLevel(dest.route) },
+                                    icon = { Icon(dest.icon, contentDescription = dest.label) },
+                                    label = {
+                                        Text(
+                                            dest.label,
+                                            maxLines = 1,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    },
+                                    colors = navItemColors,
+                                    modifier = Modifier.testTag(dest.testTag)
+                                )
+                            }
                         }
                     }
                 }
@@ -283,6 +311,13 @@ fun ChartAppShell(
                     .padding(innerPadding)
             ) {
                 if (useRail && isTopLevel) {
+                    val railColors = NavigationRailItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
                         topLevelDestinations.forEach { dest ->
                             val selected = currentDestination?.hasRoute(dest.route::class) == true
@@ -290,7 +325,14 @@ fun ChartAppShell(
                                 selected = selected,
                                 onClick = { navigateTopLevel(dest.route) },
                                 icon = { Icon(dest.icon, contentDescription = dest.label) },
-                                label = { Text(dest.label) }
+                                label = {
+                                    Text(
+                                        dest.label,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
+                                colors = railColors,
+                                modifier = Modifier.testTag(dest.testTag)
                             )
                         }
                     }
@@ -325,6 +367,10 @@ fun ChartAppShell(
                             onImportExcelXlsx = viewModel::previewExcelXlsx,
                             onImportPdf = viewModel::previewPdfBytes,
                             onImportImage = viewModel::previewImageUri,
+                            onAddExtendedTerm = viewModel::addExtendedTerm,
+                            onAddSummerTerm = viewModel::addSummerTerm,
+                            onDeleteExtendedTerm = viewModel::deleteExtendedTerm,
+                            onDismissOcrTip = viewModel::markOcrImportTipSeen,
                             onShowMessage = viewModel::emitMessage
                         )
                     }
@@ -393,11 +439,16 @@ fun ChartAppShell(
                             onSetBiometricEnabled = viewModel::setBiometricLockEnabled,
                             onUpdateReminderSettings = viewModel::updateReminderSettings,
                             onExportJsonBackup = viewModel::exportJsonBackup,
+                            onSaveBackupToUri = viewModel::saveJsonBackupToUri,
                             onRestoreJsonBackup = viewModel::restoreJsonBackup,
                             onExportExcelXlsx = viewModel::exportExcelXlsx,
                             onImportExcelXlsx = viewModel::previewExcelXlsx,
                             onImportPdf = viewModel::previewPdfBytes,
                             onImportImage = viewModel::previewImageUri,
+                            onDeleteCurrentCurriculum = viewModel::deleteCurrentProfileCurriculum,
+                            onAddExtendedTerm = viewModel::addExtendedTerm,
+                            onAddSummerTerm = viewModel::addSummerTerm,
+                            onReplayOnboarding = viewModel::replayOnboarding,
                             onOpenAbout = { navController.navigate(AboutRoute) },
                             onShowMessage = viewModel::emitMessage
                         )

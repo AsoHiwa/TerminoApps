@@ -33,6 +33,7 @@ import com.example.domain.backup.BackupExam
 import com.example.domain.backup.BackupPayload
 import com.example.domain.backup.BackupProfile
 import com.example.domain.backup.BackupSchedule
+import com.example.domain.backup.BackupSettingsSnapshot
 import com.example.domain.backup.BackupStudySession
 import com.example.domain.backup.BackupTerm
 import com.example.domain.calculator.AcademicCalculator
@@ -51,12 +52,17 @@ import com.example.domain.model.Course
 import com.example.domain.model.CourseStatus
 import com.example.domain.model.CourseType
 import com.example.domain.model.ExamCountdownItem
+import com.example.domain.model.ReminderSettings
 import com.example.domain.model.RepeatCoursePolicy
 import com.example.domain.model.StudentProfile
+import com.example.domain.model.TermCatalog
 import com.example.domain.model.TermInfo
+import com.example.domain.model.TermType
+import com.example.domain.model.ThemeMode
 import com.example.domain.model.WeekParity
 import com.example.widget.WidgetRefreshManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.w3c.dom.Element
@@ -89,6 +95,7 @@ class BackupExportManager @Inject constructor(
 
     suspend fun exportJsonBackup(): String {
         val profiles = dao.getAllProfiles()
+        val settings = runCatching { settingsDataStore.settingsFlow.first() }.getOrNull()
         val backupProfiles = profiles.map { p ->
             val terms = dao.getTerms(p.id)
             val courses = dao.getCourses(p.id)
@@ -114,7 +121,7 @@ class BackupExportManager @Inject constructor(
                 defaultTargetGpa = p.defaultTargetGpa,
                 repeatCoursePolicy = p.repeatCoursePolicy.name,
                 countFailedInRemaining = p.countFailedInRemaining,
-                terms = terms.map { BackupTerm(it.termNumber, it.code, it.title) },
+                terms = terms.map { BackupTerm(it.termNumber, it.code, it.title, it.termType.name) },
                 courses = courses.map { c ->
                     BackupCourse(
                         courseCode = c.courseCode,
@@ -145,136 +152,144 @@ class BackupExportManager @Inject constructor(
                 }
             )
         }
+        val settingsSnapshot = settings?.let { s ->
+            BackupSettingsSnapshot(
+                themeMode = s.themeMode.name,
+                selectedFont = s.selectedFont.name,
+                usePersianDigits = s.usePersianDigits,
+                fontScale = s.fontScale,
+                examRemindersEnabled = s.reminderSettings.examRemindersEnabled,
+                classRemindersEnabled = s.reminderSettings.classRemindersEnabled,
+                classReminderMinutesBefore = s.reminderSettings.classReminderMinutesBefore,
+                gradeRemindersEnabled = s.reminderSettings.gradeRemindersEnabled,
+                gradeReminderDaysAfter = s.reminderSettings.gradeReminderDaysAfter,
+                alarmSoundEnabled = s.reminderSettings.alarmSoundEnabled,
+                quietHoursEnabled = s.reminderSettings.quietHoursEnabled,
+                quietStartMinutes = s.reminderSettings.quietStartMinutes,
+                quietEndMinutes = s.reminderSettings.quietEndMinutes
+            )
+        }
         return json.encodeToString(
             BackupPayload(
+                schemaVersion = BackupPayload.CURRENT_SCHEMA_VERSION,
                 exportedAtMillis = System.currentTimeMillis(),
-                profiles = backupProfiles
+                profiles = backupProfiles,
+                settingsSnapshot = settingsSnapshot
             )
         )
     }
 
-    /**
-     * Validates JSON backup strictly BEFORE touching existing database rows.
-     */
-    suspend fun restoreJsonBackup(rawJson: String): Result<Int> = runCatching {
+    data class SavedBackupInfo(
+        val fileName: String,
+        val displayLocation: String
+    )
+
+    suspend fun saveJsonBackupToUri(uri: Uri): Result<SavedBackupInfo> = runCatching {
+        val rawJson = exportJsonBackup()
+        val bytes = rawJson.toByteArray(Charsets.UTF_8)
+        require(bytes.isNotEmpty()) { "محتوای فایل پشتیبان خالی است" }
+        val stream = context.contentResolver.openOutputStream(uri, "wt")
+            ?: context.contentResolver.openOutputStream(uri)
+            ?: throw IllegalStateException("امکان باز کردن مسیر انتخاب‌شده برای نوشتن فایل وجود ندارد")
+        stream.use { out ->
+            out.write(bytes)
+            out.flush()
+        }
+        val fileName = resolveDisplayName(uri) ?: "termino_backup.json"
+        val displayLocation = uri.lastPathSegment?.substringAfterLast(':')?.ifBlank { null } ?: "حافظه انتخاب‌شده"
+        SavedBackupInfo(fileName = fileName, displayLocation = displayLocation)
+    }
+
+    private fun resolveDisplayName(uri: Uri): String? {
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) return cursor.getString(idx)
+                }
+            }
+        }
+        return uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+    }
+
+    fun validateBackupPayload(rawJson: String): BackupPayload {
+        require(rawJson.isNotBlank()) { "فایل پشتیبان خالی است" }
         val payload = json.decodeFromString<BackupPayload>(rawJson)
         require(payload.schemaVersion in 1..BackupPayload.CURRENT_SCHEMA_VERSION) {
-            "نسخه فایل پشتیبان پشتیبانی نمی‌شود"
+            "نسخه فایل پشتیبان (${payload.schemaVersion}) پشتیبانی نمی‌شود"
         }
         require(payload.profiles.isNotEmpty()) {
-            "فایل پشتیبان خالی است"
+            "فایل پشتیبان فاقد پروفایل دانشجویی است"
         }
-        // Validate enums & bounds before deleting existing data
         for (p in payload.profiles) {
             RepeatCoursePolicy.valueOf(p.repeatCoursePolicy)
+            require(p.currentTermNumber >= 1) { "شماره ترم جاری پروفایل نامعتبر است" }
+            for (t in p.terms) {
+                require(t.termNumber >= 1) { "شماره ترم نامعتبر در فایل پشتیبان" }
+                TermType.valueOf(t.termType)
+            }
             for (c in p.courses) {
+                require(c.name.isNotBlank()) { "نام درس در فایل پشتیبان خالی است" }
                 CourseType.valueOf(c.type)
                 CourseStatus.valueOf(c.status)
-                require(c.credits > 0) { "تعداد واحد درس ${c.name} نامعتبر است" }
+                require(c.credits in 1..6) { "تعداد واحد درس ${c.name} نامعتبر است" }
+                require(c.recommendedTerm >= 1 && c.actualTerm >= 1) { "شماره ترم درس ${c.name} نامعتبر است" }
                 require(AcademicCalculator.isValidGrade(c.grade)) { "نمره درس ${c.name} نامعتبر است" }
+                for (a in c.attempts) {
+                    CourseStatus.valueOf(a.status)
+                    require(AcademicCalculator.isValidGrade(a.grade)) { "نمره سابقه درس ${c.name} نامعتبر است" }
+                }
+                for (s in c.schedules) {
+                    require(s.dayOfWeek in 0..6) { "روز کلاس درس ${c.name} نامعتبر است" }
+                    require(s.startMinutes in 0..1439 && s.endMinutes > s.startMinutes) {
+                        "ساعت کلاس درس ${c.name} نامعتبر است"
+                    }
+                    WeekParity.valueOf(s.weekParity)
+                }
             }
         }
+        return payload
+    }
 
-        // Safe to replace data now
-        dao.deleteAllProfiles()
-        var firstProfileId = 1L
-        payload.profiles.forEachIndexed { idx, p ->
-            val pid = dao.insertProfile(
-                StudentProfileEntity(
-                    firstName = p.firstName,
-                    lastName = p.lastName,
-                    studentNumber = p.studentNumber,
-                    university = p.university,
-                    faculty = p.faculty,
-                    major = p.major,
-                    majorCode = p.majorCode,
-                    degreeLevel = p.degreeLevel,
-                    admissionType = p.admissionType,
-                    entryTerm = p.entryTerm,
-                    currentTermNumber = p.currentTermNumber,
-                    maxCreditsLimit = p.maxCreditsLimit,
-                    personalTargetGpa = p.personalTargetGpa,
-                    defaultTargetGpa = p.defaultTargetGpa,
-                    repeatCoursePolicy = RepeatCoursePolicy.valueOf(p.repeatCoursePolicy),
-                    countFailedInRemaining = p.countFailedInRemaining
+    /**
+     * Validates JSON backup strictly BEFORE touching existing database rows,
+     * then replaces database records atomically inside a single Room @Transaction.
+     */
+    suspend fun restoreJsonBackup(rawJson: String): Result<Int> = runCatching {
+        val payload = validateBackupPayload(rawJson)
+        val firstProfileId = dao.replaceAllBackupDataAtomically(payload)
+        settingsDataStore.setActiveProfileId(firstProfileId)
+
+        payload.settingsSnapshot?.let { snap ->
+            runCatching { ThemeMode.valueOf(snap.themeMode) }.getOrNull()?.let {
+                settingsDataStore.setThemeMode(it)
+            }
+            runCatching { AppFont.valueOf(snap.selectedFont) }.getOrNull()?.let {
+                settingsDataStore.setSelectedFont(it)
+            }
+            settingsDataStore.setUsePersianDigits(snap.usePersianDigits)
+            settingsDataStore.setFontScale(snap.fontScale)
+            settingsDataStore.updateReminderSettings(
+                ReminderSettings(
+                    examRemindersEnabled = snap.examRemindersEnabled,
+                    classRemindersEnabled = snap.classRemindersEnabled,
+                    classReminderMinutesBefore = snap.classReminderMinutesBefore.coerceIn(5, 240),
+                    gradeRemindersEnabled = snap.gradeRemindersEnabled,
+                    gradeReminderDaysAfter = snap.gradeReminderDaysAfter.coerceIn(0, 30),
+                    alarmSoundEnabled = snap.alarmSoundEnabled,
+                    quietHoursEnabled = snap.quietHoursEnabled,
+                    quietStartMinutes = snap.quietStartMinutes.coerceIn(0, 1439),
+                    quietEndMinutes = snap.quietEndMinutes.coerceIn(0, 1439)
                 )
             )
-            if (idx == 0) firstProfileId = pid
-            dao.insertTerms(p.terms.map { TermEntity(profileId = pid, termNumber = it.termNumber, code = it.code, title = it.title) })
-            for (c in p.courses) {
-                val cid = dao.insertCourse(
-                    CourseEntity(
-                        profileId = pid,
-                        courseCode = c.courseCode,
-                        name = c.name,
-                        type = CourseType.valueOf(c.type),
-                        credits = c.credits,
-                        recommendedTerm = c.recommendedTerm,
-                        actualTerm = c.actualTerm,
-                        status = CourseStatus.valueOf(c.status),
-                        grade = c.grade,
-                        attemptCount = c.attemptCount,
-                        notes = c.notes,
-                        professor = c.professor,
-                        prerequisites = c.prerequisites
-                    )
-                )
-                c.attempts.forEach { a ->
-                    dao.insertAttempt(
-                        CourseAttemptEntity(
-                            courseId = cid,
-                            profileId = pid,
-                            termNumber = a.termNumber,
-                            attemptNumber = a.attemptNumber,
-                            grade = a.grade,
-                            status = CourseStatus.valueOf(a.status),
-                            recordedAtMillis = a.recordedAtMillis
-                        )
-                    )
-                }
-                c.schedules.forEach { s ->
-                    dao.insertSchedule(
-                        ClassScheduleEntity(
-                            profileId = pid,
-                            courseId = cid,
-                            dayOfWeek = s.dayOfWeek,
-                            startMinutes = s.startMinutes,
-                            endMinutes = s.endMinutes,
-                            location = s.location,
-                            instructor = s.instructor,
-                            weekParity = runCatching { WeekParity.valueOf(s.weekParity) }.getOrDefault(WeekParity.ALL)
-                        )
-                    )
-                }
-                c.exams.forEach { e ->
-                    dao.insertExam(
-                        ExamEntity(
-                            profileId = pid,
-                            courseId = cid,
-                            jalaliYear = e.jalaliYear,
-                            jalaliMonth = e.jalaliMonth,
-                            jalaliDay = e.jalaliDay,
-                            gregorianEpochDay = e.gregorianEpochDay,
-                            timeMinutes = e.timeMinutes,
-                            seatNumber = e.seatNumber,
-                            location = e.location,
-                            notes = e.notes
-                        )
-                    )
-                }
-            }
-            p.studySessions.forEach { st ->
-                dao.insertStudySession(
-                    StudySessionEntity(
-                        profileId = pid,
-                        durationMinutes = st.durationMinutes,
-                        gregorianEpochDay = st.gregorianEpochDay,
-                        notes = st.notes
-                    )
-                )
-            }
         }
-        settingsDataStore.setActiveProfileId(firstProfileId)
+
         alarmScheduler.rescheduleAllReminders()
         widgetRefreshManager.refreshAllWidgets()
         payload.profiles.size
@@ -759,120 +774,221 @@ class BackupExportManager @Inject constructor(
         )
         y += infoCardH + 10f
 
-        // ==================== Column Geometry (RTL Right-to-Left) ====================
-        val colCodeW = 52f
-        val colNameW = 228f
-        val colTypeW = 64f
-        val colUnitW = 40f
-        val colGradeW = 58f
-        val colStatusW = contentWidth - colCodeW - colNameW - colTypeW - colUnitW - colGradeW
+        // ==================== 2-Column RTL Geometry (Right-to-Left) ====================
+        val gutter = 12f
+        val colTableW = (contentWidth - gutter) / 2f
+        val rightColX = margin + colTableW + gutter
+        val leftColX = margin
 
-        val xStatus = margin
-        val xGrade = xStatus + colStatusW
-        val xUnit = xGrade + colGradeW
-        val xType = xUnit + colUnitW
-        val xName = xType + colTypeW
-        val xCode = xName + colNameW
+        val subCodeW = 38f
+        val subUnitW = 24f
+        val subGradeW = 34f
+        val subStatusW = 50f
+        val subNameW = colTableW - subCodeW - subUnitW - subGradeW - subStatusW
 
-        fun drawTableHeaderRow() {
-            val h = 19f
-            canvas.drawRect(margin, y, pageWidth - margin, y + h, tableHeaderBgPaint)
-            canvas.drawRect(margin, y, pageWidth - margin, y + h, strokePaint)
-            drawRtlText(canvas, "وضعیت", tableHeaderPaint, xStatus + 3f, colStatusW - 6f, y + 4f, Layout.Alignment.ALIGN_CENTER)
-            drawRtlText(canvas, "نمره", tableHeaderPaint, xGrade + 3f, colGradeW - 6f, y + 4f, Layout.Alignment.ALIGN_CENTER)
-            drawRtlText(canvas, "واحد", tableHeaderPaint, xUnit + 3f, colUnitW - 6f, y + 4f, Layout.Alignment.ALIGN_CENTER)
-            drawRtlText(canvas, "نوع", tableHeaderPaint, xType + 3f, colTypeW - 6f, y + 4f, Layout.Alignment.ALIGN_CENTER)
-            drawRtlText(canvas, "نام درس", tableHeaderPaint, xName + 5f, colNameW - 10f, y + 4f)
-            drawRtlText(canvas, "کد", tableHeaderPaint, xCode + 3f, colCodeW - 6f, y + 4f, Layout.Alignment.ALIGN_CENTER)
+        val subHeaderPaint = TextPaint(tableHeaderPaint).apply { textSize = 7.6f }
+        val subBodyPaint = TextPaint(bodyPaint).apply { textSize = 7.8f }
+        val subBodyBoldPaint = TextPaint(bodyBoldPaint).apply { textSize = 7.8f }
+        val subPassedPaint = TextPaint(passedGradePaint).apply { textSize = 7.8f }
+        val subFailedPaint = TextPaint(failedGradePaint).apply { textSize = 7.8f }
+        val subTermMetaPaint = TextPaint(bodyBoldPaint).apply { textSize = 7.2f }
 
-            for (vx in listOf(xGrade, xUnit, xType, xName, xCode)) {
-                canvas.drawLine(vx, y, vx, y + h, strokePaint)
+        fun drawSubTableHeader(colX: Float, yTop: Float) {
+            val h = 17f
+            val xStatus = colX
+            val xGrade = xStatus + subStatusW
+            val xUnit = xGrade + subGradeW
+            val xName = xUnit + subUnitW
+            val xCode = xName + subNameW
+
+            canvas.save()
+            canvas.clipRect(colX, yTop, colX + colTableW, yTop + h)
+            canvas.drawRect(colX, yTop, colX + colTableW, yTop + h, tableHeaderBgPaint)
+            canvas.drawRect(colX, yTop, colX + colTableW, yTop + h, strokePaint)
+            drawRtlText(canvas, "وضعیت", subHeaderPaint, xStatus + 2f, subStatusW - 4f, yTop + 4f, Layout.Alignment.ALIGN_CENTER)
+            drawRtlText(canvas, "نمره", subHeaderPaint, xGrade + 2f, subGradeW - 4f, yTop + 4f, Layout.Alignment.ALIGN_CENTER)
+            drawRtlText(canvas, "واحد", subHeaderPaint, xUnit + 2f, subUnitW - 4f, yTop + 4f, Layout.Alignment.ALIGN_CENTER)
+            drawRtlText(canvas, "نام درس", subHeaderPaint, xName + 3f, subNameW - 6f, yTop + 4f)
+            drawRtlText(canvas, "کد", subHeaderPaint, xCode + 2f, subCodeW - 4f, yTop + 4f, Layout.Alignment.ALIGN_CENTER)
+
+            for (vx in listOf(xGrade, xUnit, xName, xCode)) {
+                canvas.drawLine(vx, yTop, vx, yTop + h, strokePaint)
             }
-            y += h
+            canvas.restore()
         }
 
-        // ==================== Per-Term Compact Tables ====================
-        for (term in terms.sortedBy { it.termNumber }) {
-            val termCourses = courses.filter { it.actualTerm == term.termNumber }
-            if (termCourses.isEmpty()) continue
+        fun drawTermStrip(colX: Float, yTop: Float, term: TermInfo, termCoursesCount: Int) {
+            val stripH = 26f
             val stats = AcademicCalculator.calculateTermStats(term.termNumber, courses)
+            canvas.save()
+            canvas.clipRect(colX, yTop, colX + colTableW, yTop + stripH)
+            canvas.drawRoundRect(colX, yTop, colX + colTableW, yTop + stripH, 4f, 4f, goldTintFillPaint)
+            canvas.drawRect(colX + colTableW - 3.5f, yTop, colX + colTableW, yTop + stripH, goldPaint)
+            canvas.drawRoundRect(colX, yTop, colX + colTableW, yTop + stripH, 4f, 4f, strokePaint)
 
-            // Reserve space for term header bar + column header + at least 1 row
-            ensureSpace(64f)
-
-            // Compact Term Title + Term GPA Strip
-            val termStripH = 21f
-            canvas.drawRoundRect(margin, y, pageWidth - margin, y + termStripH, 4f, 4f, goldTintFillPaint)
-            canvas.drawRect(pageWidth - margin - 3.5f, y, pageWidth - margin, y + termStripH, goldPaint)
-            canvas.drawRoundRect(margin, y, pageWidth - margin, y + termStripH, 4f, 4f, strokePaint)
-
-            val termTitle = "ترم ${DigitFormatter.formatNumber(term.termNumber, usePersianDigits)}: ${DigitFormatter.formatDigits(term.title, usePersianDigits)}"
-            val termSummary = "واحد: ${DigitFormatter.formatNumber(stats.totalCredits, usePersianDigits)} | " +
+            val termLabel = TermCatalog.shortLabel(term, term.termNumber, usePersianDigits)
+            val termCodePart = if (term.code.isNotBlank() && term.termType != TermType.SUMMER) {
+                " (${DigitFormatter.formatDigits(term.code, usePersianDigits)})"
+            } else {
+                ""
+            }
+            val titleText = "$termLabel$termCodePart • ${DigitFormatter.formatNumber(termCoursesCount, usePersianDigits)} درس"
+            val summaryText = "واحد: ${DigitFormatter.formatNumber(stats.totalCredits, usePersianDigits)} | " +
                 "گذرانده: ${DigitFormatter.formatNumber(stats.passedCredits, usePersianDigits)} | " +
-                "معدل ترم: ${DigitFormatter.formatGpa(stats.gpa, usePersianDigits)}" +
+                "معدل: ${DigitFormatter.formatGpa(stats.gpa, usePersianDigits)}" +
                 if (stats.isProbation) " (مشروط)" else ""
 
-            drawRtlText(canvas, termTitle, sectionTitlePaint, margin + 225f, contentWidth - 235f, y + 4.5f)
-            drawRtlText(canvas, termSummary, bodyBoldPaint, margin + 8f, 215f, y + 4.5f, Layout.Alignment.ALIGN_OPPOSITE)
-            y += termStripH + 2f
+            drawRtlText(canvas, titleText, sectionTitlePaint, colX + 5f, colTableW - 14f, yTop + 3f)
+            drawRtlText(canvas, summaryText, subTermMetaPaint, colX + 5f, colTableW - 14f, yTop + 14.5f)
+            canvas.restore()
+        }
 
-            drawTableHeaderRow()
+        fun buildNameLayout(courseName: String): StaticLayout {
+            return StaticLayout.Builder
+                .obtain(courseName, 0, courseName.length, subBodyPaint, (subNameW - 6f).toInt().coerceAtLeast(10))
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setTextDirection(TextDirectionHeuristics.RTL)
+                .setIncludePad(false)
+                .build()
+        }
 
-            termCourses.forEachIndexed { idx, course ->
-                if (ensureSpace(20f)) {
-                    drawTableHeaderRow()
-                }
-                val rowTop = y
-                // Pre-measure name height cleanly
-                val nameLayout = StaticLayout.Builder
-                    .obtain(course.name, 0, course.name.length, bodyPaint, (colNameW - 10f).toInt().coerceAtLeast(10))
-                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                    .setTextDirection(TextDirectionHeuristics.RTL)
-                    .setIncludePad(false)
-                    .build()
-                val rowH = maxOf(17f, nameLayout.height + 6f)
+        fun drawSubCourseCell(
+            colX: Float,
+            rowTop: Float,
+            rowH: Float,
+            rowIndex: Int,
+            course: Course,
+            nameLayout: StaticLayout
+        ) {
+            val xStatus = colX
+            val xGrade = xStatus + subStatusW
+            val xUnit = xGrade + subGradeW
+            val xName = xUnit + subUnitW
+            val xCode = xName + subNameW
 
-                val rowBg = if (idx % 2 == 1) zebraPaint else whiteFillPaint
-                canvas.drawRect(margin, rowTop, pageWidth - margin, rowTop + rowH, rowBg)
-                canvas.drawRect(margin, rowTop, pageWidth - margin, rowTop + rowH, strokePaint)
+            val rowBg = if (rowIndex % 2 == 1) zebraPaint else whiteFillPaint
+            canvas.save()
+            canvas.clipRect(colX, rowTop, colX + colTableW, rowTop + rowH)
+            canvas.drawRect(colX, rowTop, colX + colTableW, rowTop + rowH, rowBg)
+            canvas.drawRect(colX, rowTop, colX + colTableW, rowTop + rowH, strokePaint)
 
-                val textY = rowTop + (rowH - bodyPaint.textSize) / 2f - 1f
-                val gradePaint = when {
-                    course.grade == null -> bodyPaint
-                    course.grade < 10.0 -> failedGradePaint
-                    course.grade >= 17.0 -> passedGradePaint
-                    else -> bodyBoldPaint
-                }
-                val statusPaint = when (course.status) {
-                    CourseStatus.PASSED -> passedGradePaint
-                    CourseStatus.FAILED -> failedGradePaint
-                    else -> bodyPaint
-                }
-
-                drawRtlText(canvas, course.status.titleFa, statusPaint, xStatus + 3f, colStatusW - 6f, textY, Layout.Alignment.ALIGN_CENTER)
-                drawRtlText(canvas, DigitFormatter.formatGpa(course.grade, usePersianDigits), gradePaint, xGrade + 3f, colGradeW - 6f, textY, Layout.Alignment.ALIGN_CENTER)
-                drawRtlText(canvas, DigitFormatter.formatNumber(course.credits, usePersianDigits), bodyPaint, xUnit + 3f, colUnitW - 6f, textY, Layout.Alignment.ALIGN_CENTER)
-                drawRtlText(canvas, course.type.titleFa, mutedPaint, xType + 3f, colTypeW - 6f, textY, Layout.Alignment.ALIGN_CENTER)
-                canvas.save()
-                canvas.translate(xName + 5f, rowTop + 3f)
-                nameLayout.draw(canvas)
-                canvas.restore()
-                drawRtlText(
-                    canvas,
-                    DigitFormatter.formatDigits(course.courseCode.ifEmpty { "—" }, usePersianDigits),
-                    bodyPaint,
-                    xCode + 3f,
-                    colCodeW - 6f,
-                    textY,
-                    Layout.Alignment.ALIGN_CENTER
-                )
-
-                for (vx in listOf(xGrade, xUnit, xType, xName, xCode)) {
-                    canvas.drawLine(vx, rowTop, vx, rowTop + rowH, strokePaint)
-                }
-                y = rowTop + rowH
+            val textY = rowTop + (rowH - subBodyPaint.textSize) / 2f - 1f
+            val gradePaint = when {
+                course.grade == null -> subBodyPaint
+                course.grade < 10.0 -> subFailedPaint
+                course.grade >= 17.0 -> subPassedPaint
+                else -> subBodyBoldPaint
             }
-            y += 9f
+            val statusPaint = when (course.status) {
+                CourseStatus.PASSED -> subPassedPaint
+                CourseStatus.FAILED -> subFailedPaint
+                else -> subBodyPaint
+            }
+
+            drawRtlText(canvas, course.status.titleFa, statusPaint, xStatus + 2f, subStatusW - 4f, textY, Layout.Alignment.ALIGN_CENTER)
+            drawRtlText(canvas, DigitFormatter.formatGpa(course.grade, usePersianDigits), gradePaint, xGrade + 2f, subGradeW - 4f, textY, Layout.Alignment.ALIGN_CENTER)
+            drawRtlText(canvas, DigitFormatter.formatNumber(course.credits, usePersianDigits), subBodyPaint, xUnit + 2f, subUnitW - 4f, textY, Layout.Alignment.ALIGN_CENTER)
+
+            val nameTop = rowTop + ((rowH - nameLayout.height) / 2f).coerceAtLeast(2.5f)
+            canvas.save()
+            canvas.translate(xName + 3f, nameTop)
+            nameLayout.draw(canvas)
+            canvas.restore()
+
+            drawRtlText(
+                canvas,
+                DigitFormatter.formatDigits(course.courseCode.ifEmpty { "—" }, usePersianDigits),
+                subBodyPaint,
+                xCode + 2f,
+                subCodeW - 4f,
+                textY,
+                Layout.Alignment.ALIGN_CENTER
+            )
+
+            for (vx in listOf(xGrade, xUnit, xName, xCode)) {
+                canvas.drawLine(vx, rowTop, vx, rowTop + rowH, strokePaint)
+            }
+            canvas.restore()
+        }
+
+        // ==================== Per-Term Paired Tables (2 Columns RTL) ====================
+        val existingTermMap = terms.associateBy { it.termNumber }
+        val mergedTerms = buildList {
+            addAll(terms)
+            courses.map { it.actualTerm }.distinct().forEach { num ->
+                if (!existingTermMap.containsKey(num)) {
+                    add(
+                        TermInfo(
+                            profileId = profile.id,
+                            termNumber = num,
+                            code = "",
+                            title = TermCatalog.shortLabel(null, num, usePersianDigits),
+                            termType = when {
+                                num in 5..6 -> TermType.EXTENDED
+                                num >= 7 -> TermType.SUMMER
+                                else -> TermType.REGULAR
+                            }
+                        )
+                    )
+                }
+            }
+        }
+        val orderedTermBlocks = TermCatalog.sortTerms(mergedTerms)
+            .mapNotNull { term ->
+                val tCourses = courses.filter { it.actualTerm == term.termNumber }
+                if (tCourses.isEmpty()) null else term to tCourses
+            }
+
+        for (pair in orderedTermBlocks.chunked(2)) {
+            val (rightTerm, rightCourses) = pair[0]
+            val leftPair = pair.getOrNull(1)
+            val leftTerm = leftPair?.first
+            val leftCourses = leftPair?.second.orEmpty()
+
+            // Reserve space for pair term header + column header + at least 1 row
+            ensureSpace(64f)
+
+            drawTermStrip(rightColX, y, rightTerm, rightCourses.size)
+            if (leftTerm != null) {
+                drawTermStrip(leftColX, y, leftTerm, leftCourses.size)
+            }
+            y += 28f
+
+            drawSubTableHeader(rightColX, y)
+            if (leftTerm != null) {
+                drawSubTableHeader(leftColX, y)
+            }
+            y += 17f
+
+            val maxRows = maxOf(rightCourses.size, leftCourses.size)
+            for (rowIdx in 0 until maxRows) {
+                val rCourse = rightCourses.getOrNull(rowIdx)
+                val lCourse = leftCourses.getOrNull(rowIdx)
+                val rLayout = rCourse?.let { buildNameLayout(it.name) }
+                val lLayout = lCourse?.let { buildNameLayout(it.name) }
+                val rHeight = rLayout?.let { maxOf(16f, it.height + 6f) } ?: 0f
+                val lHeight = lLayout?.let { maxOf(16f, it.height + 6f) } ?: 0f
+                val rowH = maxOf(16f, rHeight, lHeight)
+
+                if (ensureSpace(rowH)) {
+                    if (rowIdx < rightCourses.size) {
+                        drawSubTableHeader(rightColX, y)
+                    }
+                    if (leftTerm != null && rowIdx < leftCourses.size) {
+                        drawSubTableHeader(leftColX, y)
+                    }
+                    y += 17f
+                }
+
+                if (rCourse != null && rLayout != null) {
+                    drawSubCourseCell(rightColX, y, rowH, rowIdx, rCourse, rLayout)
+                }
+                if (lCourse != null && lLayout != null) {
+                    drawSubCourseCell(leftColX, y, rowH, rowIdx, lCourse, lLayout)
+                }
+                y += rowH
+            }
+            y += 10f
         }
 
         // ==================== Compact Grand Summary & Signatures ====================

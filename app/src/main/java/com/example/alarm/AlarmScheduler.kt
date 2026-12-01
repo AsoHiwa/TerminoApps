@@ -183,7 +183,7 @@ class AlarmScheduler @Inject constructor(
         scheduleSingleAlarm(
             requestCode = classRequestCode(schedule.id),
             triggerAtMillis = triggerMillis,
-            title = "کلاس پیش‌رو: $courseName",
+            title = "کلاس بعدی: $courseName",
             message = "$leadText دقیقه تا شروع کلاس (ساعت $timeText)$locationPart",
             channelType = ReminderChannelType.CLASS,
             soundEnabled = settings.alarmSoundEnabled
