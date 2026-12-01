@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.calendar.DigitFormatter
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalTerminoExtendedPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -98,14 +99,15 @@ fun SplashOverlay(onFinished: () -> Unit) {
     }
 
     val isDark = LocalIsDarkTheme.current
+    val extendedPalette = LocalTerminoExtendedPalette.current
     val bgColors = if (isDark) {
-        listOf(Color(0xFF080A0D), Color(0xFF12161F), Color(0xFF1A160B))
+        extendedPalette.splashGradientColors
     } else {
         listOf(Color(0xFFF3F7F8), Color(0xFFE3F0F3), Color(0xFFD0EDF2))
     }
     val subtitleColor = if (isDark) Color(0xFFD5DAE2) else Color(0xFF103942)
     val captionColor = if (isDark) Color(0xFFA7B0BE) else Color(0xFF475860)
-    val logoSurfaceColor = if (isDark) Color(0xFF141821) else Color(0xFFFFFFFF)
+    val logoSurfaceColor = MaterialTheme.colorScheme.surface
 
     Box(
         modifier = Modifier
@@ -263,8 +265,9 @@ fun OnboardingScreen(onComplete: () -> Unit) {
     val currentPage = pagerState.currentPage
     val isLastPage = currentPage == steps.lastIndex
 
+    val extendedPalette = LocalTerminoExtendedPalette.current
     val bgGradient = if (isDark) {
-        listOf(Color(0xFF0A0D14), Color(0xFF121826), Color(0xFF1A160C))
+        extendedPalette.splashGradientColors
     } else {
         listOf(Color(0xFFF3F8FA), Color(0xFFE7F2F5), Color(0xFFFAF6EB))
     }
@@ -634,12 +637,13 @@ fun AppLockScreen(
         isError = false
     }
 
+    val extendedPalette = LocalTerminoExtendedPalette.current
     val backdropGradient = if (isDark) {
-        listOf(Color(0xFF0A0D14), Color(0xFF131926), Color(0xFF1D1A12))
+        extendedPalette.splashGradientColors
     } else {
         listOf(Color(0xFFEFF6F8), Color(0xFFE0EEF3), Color(0xFFD2E8EE))
     }
-    val glassSurfaceColor = if (isDark) Color(0xCC161C27) else Color(0xEBFFFFFF)
+    val glassSurfaceColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.88f else 0.94f)
     val glassBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.35f else 0.25f)
 
     Box(
@@ -853,8 +857,9 @@ private fun PinKeypadDigitButton(
     isDark: Boolean,
     onClick: () -> Unit
 ) {
-    val bg = if (isDark) Color(0x33FFFFFF) else Color(0xCCEEF4F6)
-    val border = if (isDark) Color(0x38FFFFFF) else MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+    val extendedPalette = LocalTerminoExtendedPalette.current
+    val bg = if (isDark) extendedPalette.keypadSurface.copy(alpha = 0.85f) else Color(0xCCEEF4F6)
+    val border = if (isDark) extendedPalette.keypadBorder else MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
     Surface(
         shape = CircleShape,
         color = bg,
@@ -896,8 +901,9 @@ private fun PinKeypadActionButton(
     isDark: Boolean,
     onClick: () -> Unit
 ) {
-    val bg = if (isDark) Color(0x1FFFFFFF) else Color(0x99E5EFF2)
-    val border = if (isDark) Color(0x28FFFFFF) else MaterialTheme.colorScheme.outlineVariant
+    val extendedPalette = LocalTerminoExtendedPalette.current
+    val bg = if (isDark) extendedPalette.keypadSurface.copy(alpha = 0.6f) else Color(0x99E5EFF2)
+    val border = if (isDark) extendedPalette.keypadBorder.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outlineVariant
     Surface(
         shape = CircleShape,
         color = bg,

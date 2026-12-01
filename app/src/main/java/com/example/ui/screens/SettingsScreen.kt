@@ -59,7 +59,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -89,7 +88,9 @@ import com.example.domain.model.StudentProfile
 import com.example.domain.model.TermCatalog
 import com.example.domain.model.TermInfo
 import com.example.domain.model.ThemeMode
+import com.example.ui.components.TerminoAddActionButton
 import com.example.ui.components.TerminoSlimSlider
+import com.example.ui.components.TerminoSwitch
 import com.example.ui.theme.fontFamilyFor
 import com.example.ui.viewmodel.MainUiState
 import java.time.LocalDate
@@ -256,33 +257,25 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (availableTerms.none { it.termNumber == 5 }) {
-                        OutlinedButton(
+                        TerminoAddActionButton(
+                            label = "افزودن ترم ۵ (سنوات)",
                             onClick = { onAddExtendedTerm(5) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("افزودن ترم ۵ (سنوات)", style = MaterialTheme.typography.labelSmall)
-                        }
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        )
                     }
                     if (availableTerms.none { it.termNumber == 6 }) {
-                        OutlinedButton(
+                        TerminoAddActionButton(
+                            label = "افزودن ترم ۶ (سنوات)",
                             onClick = { onAddExtendedTerm(6) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("افزودن ترم ۶ (سنوات)", style = MaterialTheme.typography.labelSmall)
-                        }
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        )
                     }
-                    OutlinedButton(
+                    TerminoAddActionButton(
+                        label = "افزودن ترم تابستان",
+                        icon = Icons.Rounded.WbSunny,
                         onClick = { onAddSummerTerm(profile.currentTermNumber) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(Icons.Rounded.WbSunny, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("افزودن ترم تابستان", style = MaterialTheme.typography.labelSmall)
-                    }
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                    )
                 }
 
                 Text(
@@ -756,8 +749,12 @@ fun SettingsScreen(
                 )
                 OutlinedButton(
                     onClick = { showDeleteCurriculumDialog = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.08f),
+                        contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("delete_curriculum_button")
@@ -1002,11 +999,21 @@ private fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp)
+        )
+        TerminoSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

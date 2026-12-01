@@ -76,8 +76,8 @@ class UpcomingClassWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
             DpSize(110.dp, 100.dp),
-            DpSize(220.dp, 145.dp),
-            DpSize(300.dp, 220.dp)
+            DpSize(220.dp, 150.dp),
+            DpSize(310.dp, 225.dp)
         )
     )
 
@@ -140,7 +140,7 @@ private fun UpcomingClassWidgetContent(
     val context = LocalContext.current
     val size = LocalSize.current
     val isCompact = size.width < 205.dp || size.height < 120.dp
-    val isExpanded = size.width >= 270.dp && size.height >= 195.dp
+    val isExpanded = size.width >= 270.dp && size.height >= 185.dp
     val maxBySize = when {
         isCompact -> 1
         size.height < 170.dp -> 2
@@ -160,8 +160,8 @@ private fun UpcomingClassWidgetContent(
         opacityPercent = appearance.bgOpacityPercent,
         isDark = isDark
     )
-    val padH = if (isCompact) 7.dp else 10.dp
-    val padV = if (isCompact) 6.dp else 9.dp
+    val padH = if (isCompact) 8.dp else 12.dp
+    val padV = if (isCompact) 7.dp else 10.dp
 
     Column(
         modifier = GlanceModifier
@@ -176,13 +176,14 @@ private fun UpcomingClassWidgetContent(
             hasOngoing = hasOngoing,
             hasTodayClass = hasTodayClass,
             isCompact = isCompact,
+            appearance = appearance,
             isDark = isDark,
             fontScale = fontScale,
             isSystemRtl = isSystemRtl,
             configIntent = configIntent
         )
 
-        Spacer(modifier = GlanceModifier.height(if (isCompact) 4.dp else 6.dp))
+        Spacer(modifier = GlanceModifier.height(if (isCompact) 4.dp else 7.dp))
 
         if (visibleClasses.isEmpty()) {
             val emptyTile = WidgetVisualRenderer.renderClassGlassTile(
@@ -195,43 +196,41 @@ private fun UpcomingClassWidgetContent(
                     .fillMaxWidth()
                     .defaultWeight()
                     .background(ImageProvider(emptyTile))
-                    .padding(if (isCompact) 7.dp else 10.dp),
+                    .padding(if (isCompact) 8.dp else 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
                     modifier = GlanceModifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (isSystemRtl) {
+                    val emptyText: @Composable (GlanceModifier) -> Unit = { mod ->
                         Column(
-                            modifier = GlanceModifier.defaultWeight(),
-                            horizontalAlignment = physicalRightHorizontalAlignment(true)
+                            modifier = mod,
+                            horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl)
                         ) {
                             EmptyClassTextBlock(context, payload.selectedFont, payload.hasAnyProfile, fontScale, isDark)
                         }
+                    }
+                    if (isSystemRtl) {
+                        emptyText(GlanceModifier.defaultWeight())
                         if (!isCompact) {
                             Spacer(modifier = GlanceModifier.width(8.dp))
                             Image(
-                                provider = ImageProvider(R.drawable.img_widget_books_3d),
+                                provider = ImageProvider(R.drawable.img_widget_class_desk_3d),
                                 contentDescription = null,
-                                modifier = GlanceModifier.size(40.dp)
+                                modifier = GlanceModifier.size(58.dp)
                             )
                         }
                     } else {
                         if (!isCompact) {
                             Image(
-                                provider = ImageProvider(R.drawable.img_widget_books_3d),
+                                provider = ImageProvider(R.drawable.img_widget_class_desk_3d),
                                 contentDescription = null,
-                                modifier = GlanceModifier.size(40.dp)
+                                modifier = GlanceModifier.size(58.dp)
                             )
                             Spacer(modifier = GlanceModifier.width(8.dp))
                         }
-                        Column(
-                            modifier = GlanceModifier.defaultWeight(),
-                            horizontalAlignment = physicalRightHorizontalAlignment(false)
-                        ) {
-                            EmptyClassTextBlock(context, payload.selectedFont, payload.hasAnyProfile, fontScale, isDark)
-                        }
+                        emptyText(GlanceModifier.defaultWeight())
                     }
                 }
             }
@@ -243,10 +242,15 @@ private fun UpcomingClassWidgetContent(
                 verticalAlignment = Alignment.Top
             ) {
                 visibleClasses.forEachIndexed { index, item ->
-                    ClassScheduleWidgetRow(
+                    val isHighlighted = index == 0 && (item.isOngoing || (!item.isFinishedToday && item.minutesUntilStart <= 150))
+                    ClassTimelineRow(
                         context = context,
                         selectedFont = payload.selectedFont,
                         item = item,
+                        rowIndex = index,
+                        isFirst = index == 0,
+                        isLast = index == visibleClasses.lastIndex,
+                        isHighlighted = isHighlighted,
                         isCompact = isCompact,
                         showInstructor = showInstructor,
                         showLocation = showLocation,
@@ -257,36 +261,109 @@ private fun UpcomingClassWidgetContent(
                             .fillMaxWidth()
                             .defaultWeight()
                     )
-                    if (index < visibleClasses.lastIndex) {
-                        Spacer(modifier = GlanceModifier.height(4.dp))
+                    if (index < visibleClasses.lastIndex && !isHighlighted) {
+                        Box(
+                            modifier = GlanceModifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(if (isDark) Color(0x24FFFFFF) else Color(0x200284C7))
+                        ) {}
+                    } else if (index < visibleClasses.lastIndex) {
+                        Spacer(modifier = GlanceModifier.height(3.dp))
                     }
                 }
             }
         }
 
         if (!isCompact && size.height >= 145.dp) {
-            Spacer(modifier = GlanceModifier.height(5.dp))
-            Box(
-                modifier = GlanceModifier
-                    .fillMaxWidth()
-                    .background(
-                        ImageProvider(
-                            if (isDark) R.drawable.widget_card_class_glass else R.drawable.widget_slate_pill
-                        )
-                    )
-                    .clickable(actionStartIntentActivity(openScheduleIntent))
-                    .padding(vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "مشاهده برنامه کامل",
-                    style = TextStyle(
-                        color = ColorProvider(if (isDark) Color(0xFFBAE6FD) else Color(0xFFE0F2FE)),
-                        fontSize = (10f * fontScale).coerceIn(9f, 13f).sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    ),
-                    maxLines = 1
+            Spacer(modifier = GlanceModifier.height(6.dp))
+            ClassBottomFooterRow(
+                appearance = appearance,
+                isDark = isDark,
+                fontScale = fontScale,
+                isSystemRtl = isSystemRtl,
+                showDeskArt = size.height >= 165.dp,
+                openScheduleIntent = openScheduleIntent
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClassBottomFooterRow(
+    appearance: WidgetAppearancePrefs,
+    isDark: Boolean,
+    fontScale: Float,
+    isSystemRtl: Boolean,
+    showDeskArt: Boolean,
+    openScheduleIntent: Intent
+) {
+    val ctaPillBmp = WidgetVisualRenderer.renderAuroraPillBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        borderColorArgb = if (isDark) 0x5538BDF8 else 0x550284C7,
+        fillTopArgb = if (isDark) 0x88082348.toInt() else 0xDDE0F2FE.toInt(),
+        fillBottomArgb = if (isDark) 0xAA051530.toInt() else 0xDDBAF6FD.toInt(),
+        widthPx = 380,
+        heightPx = 56
+    )
+
+    val ctaButton: @Composable (GlanceModifier) -> Unit = { mod ->
+        Row(
+            modifier = mod
+                .background(ImageProvider(ctaPillBmp))
+                .clickable(actionStartIntentActivity(openScheduleIntent))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_chevron_left),
+                contentDescription = null,
+                modifier = GlanceModifier.size(11.dp)
+            )
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_class),
+                contentDescription = null,
+                modifier = GlanceModifier.size(13.dp)
+            )
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            Text(
+                text = "مشاهده برنامه کامل",
+                style = TextStyle(
+                    color = ColorProvider(if (isDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)),
+                    fontSize = (10f * fontScale).coerceIn(9f, 13f).sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                ),
+                maxLines = 1
+            )
+        }
+    }
+
+    Row(
+        modifier = GlanceModifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isSystemRtl) {
+            if (showDeskArt) {
+                Image(
+                    provider = ImageProvider(R.drawable.img_widget_class_desk_3d),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(46.dp)
+                )
+                Spacer(modifier = GlanceModifier.width(8.dp))
+            }
+            ctaButton(GlanceModifier.defaultWeight())
+        } else {
+            ctaButton(GlanceModifier.defaultWeight())
+            if (showDeskArt) {
+                Spacer(modifier = GlanceModifier.width(8.dp))
+                Image(
+                    provider = ImageProvider(R.drawable.img_widget_class_desk_3d),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(46.dp)
                 )
             }
         }
@@ -300,6 +377,7 @@ private fun ClassWidgetHeaderRow(
     hasOngoing: Boolean,
     hasTodayClass: Boolean,
     isCompact: Boolean,
+    appearance: WidgetAppearancePrefs,
     isDark: Boolean,
     fontScale: Float,
     isSystemRtl: Boolean,
@@ -310,13 +388,13 @@ private fun ClassWidgetHeaderRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (isSystemRtl) {
-            ClassHeaderTitleGroup(context, selectedFont, isCompact, isDark, fontScale, iconOnRight = false)
+            ClassHeaderTitleGroup(context, selectedFont, isCompact, appearance, isDark, fontScale, iconOnRight = false)
             Spacer(modifier = GlanceModifier.defaultWeight())
-            ClassHeaderActionGroup(hasOngoing, hasTodayClass, isCompact, isDark, fontScale, configIntent)
+            ClassHeaderActionGroup(hasOngoing, hasTodayClass, isCompact, appearance, isDark, fontScale, configIntent)
         } else {
-            ClassHeaderActionGroup(hasOngoing, hasTodayClass, isCompact, isDark, fontScale, configIntent)
+            ClassHeaderActionGroup(hasOngoing, hasTodayClass, isCompact, appearance, isDark, fontScale, configIntent)
             Spacer(modifier = GlanceModifier.defaultWeight())
-            ClassHeaderTitleGroup(context, selectedFont, isCompact, isDark, fontScale, iconOnRight = true)
+            ClassHeaderTitleGroup(context, selectedFont, isCompact, appearance, isDark, fontScale, iconOnRight = true)
         }
     }
 }
@@ -326,41 +404,61 @@ private fun ClassHeaderTitleGroup(
     context: Context,
     selectedFont: AppFont,
     isCompact: Boolean,
+    appearance: WidgetAppearancePrefs,
     isDark: Boolean,
     fontScale: Float,
     iconOnRight: Boolean
 ) {
-    val titleColor = if (isDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)
+    val titleColor = if (isDark) Color.White else Color(0xFF0C4A6E)
     val titleBmp = WidgetVisualRenderer.renderFontTextBitmap(
         context = context,
-        text = "کلاس‌های بعدی",
+        text = "کلاس‌های پیش‌رو",
         appFont = selectedFont,
-        textSizeSp = ((if (isCompact) 11.5f else 13f) * fontScale).coerceIn(10f, 16f),
+        textSizeSp = ((if (isCompact) 11.5f else 13.5f) * fontScale).coerceIn(10f, 16.5f),
         colorArgb = titleColor.toArgb(),
         isBold = true,
-        maxWidthDp = if (isCompact) 95 else 135
+        maxWidthDp = if (isCompact) 105 else 145
+    )
+    val iconBadgeBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        accentColorArgb = 0xFF38BDF8.toInt()
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (!iconOnRight) {
-            Image(
-                provider = ImageProvider(if (isCompact) R.drawable.ic_widget_class else R.drawable.img_widget_books_3d),
-                contentDescription = "کلاس‌های بعدی",
-                modifier = GlanceModifier.size(if (isCompact) 18.dp else 26.dp)
-            )
-            Spacer(modifier = GlanceModifier.width(5.dp))
+            Box(
+                modifier = GlanceModifier
+                    .size(if (isCompact) 22.dp else 28.dp)
+                    .background(ImageProvider(iconBadgeBg)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_class),
+                    contentDescription = "کلاس‌های پیش‌رو",
+                    modifier = GlanceModifier.size(if (isCompact) 13.dp else 16.dp)
+                )
+            }
+            Spacer(modifier = GlanceModifier.width(6.dp))
         }
         Image(
             provider = ImageProvider(titleBmp),
-            contentDescription = "کلاس‌های بعدی",
+            contentDescription = "کلاس‌های پیش‌رو",
             modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
         )
         if (iconOnRight) {
-            Spacer(modifier = GlanceModifier.width(5.dp))
-            Image(
-                provider = ImageProvider(if (isCompact) R.drawable.ic_widget_class else R.drawable.img_widget_books_3d),
-                contentDescription = "کلاس‌های بعدی",
-                modifier = GlanceModifier.size(if (isCompact) 18.dp else 26.dp)
-            )
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            Box(
+                modifier = GlanceModifier
+                    .size(if (isCompact) 22.dp else 28.dp)
+                    .background(ImageProvider(iconBadgeBg)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_class),
+                    contentDescription = "کلاس‌های پیش‌رو",
+                    modifier = GlanceModifier.size(if (isCompact) 13.dp else 16.dp)
+                )
+            }
         }
     }
 }
@@ -370,18 +468,40 @@ private fun ClassHeaderActionGroup(
     hasOngoing: Boolean,
     hasTodayClass: Boolean,
     isCompact: Boolean,
+    appearance: WidgetAppearancePrefs,
     isDark: Boolean,
     fontScale: Float,
     configIntent: Intent
 ) {
-    val btnSize = if (isCompact) 22.dp else 25.dp
-    val iconSize = if (isCompact) 12.dp else 14.dp
-    val controlBg = if (isDark) R.drawable.widget_card_class_glass else R.drawable.widget_slate_pill
+    val btnSize = if (isCompact) 22.dp else 24.dp
+    val iconSize = if (isCompact) 11.dp else 13.dp
+    val circleBtnBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        accentColorArgb = 0xFF38BDF8.toInt()
+    )
+    val statusDotColor = when {
+        hasOngoing -> 0xFF22C55E.toInt()
+        hasTodayClass -> 0xFF10B981.toInt()
+        else -> 0xFF38BDF8.toInt()
+    }
+    val statusPillBmp = WidgetVisualRenderer.renderAuroraPillBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        borderColorArgb = if (hasOngoing) 0x7722C55E else 0x5538BDF8,
+        fillTopArgb = if (isDark) 0x88082348.toInt() else 0xDDE0F2FE.toInt(),
+        fillBottomArgb = if (isDark) 0xAA051530.toInt() else 0xDDDCFCE7.toInt(),
+        dotColorArgb = statusDotColor,
+        dotOnRight = false,
+        widthPx = 180,
+        heightPx = 48
+    )
+
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = GlanceModifier
                 .size(btnSize)
-                .background(ImageProvider(controlBg))
+                .background(ImageProvider(circleBtnBg))
                 .clickable(actionStartIntentActivity(configIntent)),
             contentAlignment = Alignment.Center
         ) {
@@ -395,7 +515,7 @@ private fun ClassHeaderActionGroup(
         Box(
             modifier = GlanceModifier
                 .size(btnSize)
-                .background(ImageProvider(controlBg))
+                .background(ImageProvider(circleBtnBg))
                 .clickable(actionRunCallback<RefreshClassWidgetAction>()),
             contentAlignment = Alignment.Center
         ) {
@@ -406,7 +526,7 @@ private fun ClassHeaderActionGroup(
             )
         }
         if (!isCompact) {
-            Spacer(modifier = GlanceModifier.width(4.dp))
+            Spacer(modifier = GlanceModifier.width(5.dp))
             val pillLabel = when {
                 hasOngoing -> "در حال برگزاری"
                 hasTodayClass -> "امروز"
@@ -414,17 +534,14 @@ private fun ClassHeaderActionGroup(
             }
             Box(
                 modifier = GlanceModifier
-                    .background(
-                        ImageProvider(
-                            if (hasOngoing) R.drawable.widget_active_green_pill else controlBg
-                        )
-                    )
-                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                    .background(ImageProvider(statusPillBmp))
+                    .padding(start = 15.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = pillLabel,
                     style = TextStyle(
-                        color = ColorProvider(Color.White),
+                        color = ColorProvider(if (isDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)),
                         fontSize = (9f * fontScale).coerceIn(8.5f, 12f).sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -474,10 +591,14 @@ private fun EmptyClassTextBlock(
 }
 
 @Composable
-private fun ClassScheduleWidgetRow(
+private fun ClassTimelineRow(
     context: Context,
     selectedFont: AppFont,
     item: UpcomingClassWidgetItem,
+    rowIndex: Int,
+    isFirst: Boolean,
+    isLast: Boolean,
+    isHighlighted: Boolean,
     isCompact: Boolean,
     showInstructor: Boolean,
     showLocation: Boolean,
@@ -487,211 +608,195 @@ private fun ClassScheduleWidgetRow(
     modifier: GlanceModifier = GlanceModifier
 ) {
     val fontScale = appearance.fontScale
-    val tileBitmap = WidgetVisualRenderer.renderClassGlassTile(
-        opacityPercent = appearance.bgOpacityPercent,
-        isOngoing = item.isOngoing,
-        isFinishedToday = item.isFinishedToday,
-        isDark = isDark
+    val nodeColors = intArrayOf(
+        0xFF22D3EE.toInt(),
+        0xFFA855F7.toInt(),
+        0xFFF59E0B.toInt()
     )
-    val dayPrefix = when {
-        item.isOngoing -> "هم‌اکنون"
-        item.isFinishedToday -> "امروز"
-        item.isToday -> "امروز"
-        item.isTomorrow -> "فردا"
-        else -> item.dayName
+    val nodeColor = if (item.isFinishedToday) 0xFF64748B.toInt() else nodeColors[rowIndex.coerceIn(0, 2)]
+    val nextLineColor = if (rowIndex == 0) 0xFFA855F7.toInt() else 0xFFF59E0B.toInt()
+    val timelineBmp = WidgetVisualRenderer.renderClassTimelineNodeBitmap(
+        nodeColorArgb = nodeColor,
+        isFirst = isFirst,
+        isLast = isLast,
+        lineColorTopArgb = nodeColor,
+        lineColorBottomArgb = nextLineColor
+    )
+
+    val rowBgMod = if (isHighlighted) {
+        val activeBmp = WidgetVisualRenderer.renderClassActiveRowBitmap(
+            opacityPercent = appearance.bgOpacityPercent,
+            isDark = isDark,
+            isOngoing = item.isOngoing
+        )
+        modifier
+            .background(ImageProvider(activeBmp))
+            .padding(horizontal = if (isCompact) 7.dp else 10.dp, vertical = if (isCompact) 5.dp else 6.dp)
+    } else {
+        modifier
+            .padding(horizontal = if (isCompact) 7.dp else 10.dp, vertical = if (isCompact) 4.dp else 5.dp)
     }
 
-    val badgeBg = when {
-        item.isOngoing -> R.drawable.widget_active_green_pill
-        item.isFinishedToday -> R.drawable.widget_slate_pill
-        item.minutesUntilStart <= 90 -> R.drawable.widget_gold_pill
-        else -> R.drawable.widget_slate_pill
-    }
-    val badgeFg = when {
-        item.isOngoing -> Color.White
-        item.isFinishedToday -> Color(0xFFCBD5E1)
-        item.minutesUntilStart <= 90 -> Color(0xFF191200)
-        else -> Color(0xFF7DD3FC)
-    }
-
-    val timelineAccent = when {
-        item.isOngoing -> Color(0xFF4ADE80)
-        item.isFinishedToday -> Color(0xFF64748B)
-        else -> Color(0xFF38BDF8)
-    }
     val titleColor = when {
         item.isFinishedToday && isDark -> Color(0xFF94A3B8)
         item.isFinishedToday -> Color(0xFF64748B)
         isDark -> Color.White
         else -> Color(0xFF0F172A)
     }
-    val metaColor = when {
-        item.isOngoing && isDark -> Color(0xFFBBF7D0)
-        item.isOngoing -> Color(0xFF15803D)
+    val subColor = when {
+        item.isOngoing && isDark -> Color(0xFFBAE6FD)
+        item.isOngoing -> Color(0xFF0369A1)
         item.isFinishedToday -> Color(0xFF94A3B8)
-        isDark -> Color(0xFFFDE68A)
-        else -> Color(0xFF0369A1)
+        isDark -> Color(0xFF93C5FD)
+        else -> Color(0xFF0284C7)
     }
-
     val courseBmp = WidgetVisualRenderer.renderFontTextBitmap(
         context = context,
         text = item.courseName,
         appFont = selectedFont,
-        textSizeSp = ((if (isCompact) 11.5f else 13f) * fontScale).coerceIn(10f, 17f),
+        textSizeSp = ((if (isCompact) 11.5f else 12.8f) * fontScale).coerceIn(10f, 16.5f),
         colorArgb = titleColor.toArgb(),
         isBold = !item.isFinishedToday,
-        maxWidthDp = if (isCompact) 115 else 185
+        maxWidthDp = if (isCompact) 110 else 155
     )
 
-    val metaSummary = buildList {
-        add("$dayPrefix • ${item.timeRangeText}")
+    val subDetails = buildList {
         if (showLocation && item.location.isNotBlank() && !item.isFinishedToday) add(item.location)
-        if (!isCompact && showInstructor && item.instructor.isNotBlank() && !item.isFinishedToday) {
-            add(item.instructor)
-        }
+        if (showInstructor && item.instructor.isNotBlank() && !item.isFinishedToday) add(item.instructor)
+        if (isEmpty() && item.isFinishedToday) add("برگزار شده")
     }.joinToString(" • ")
 
+    val dayBadge = when {
+        item.isOngoing -> "در حال برگزاری"
+        item.isToday -> item.shortRemainingBadge
+        item.isTomorrow -> "فردا"
+        else -> item.dayName
+    }
+    val statusDotColor = when {
+        item.isOngoing -> 0xFFFACC15.toInt()
+        item.minutesUntilStart <= 90 -> 0xFF22D3EE.toInt()
+        else -> 0xFF38BDF8.toInt()
+    }
+    val activePillBmp = WidgetVisualRenderer.renderAuroraPillBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        borderColorArgb = if (item.isOngoing) 0x8822C55E.toInt() else 0x6638BDF8,
+        fillTopArgb = if (isDark) 0xAA0C4A3E.toInt() else 0xDDDCFCE7.toInt(),
+        fillBottomArgb = if (isDark) 0xCC062B28.toInt() else 0xDDD1FAE5.toInt(),
+        dotColorArgb = statusDotColor,
+        dotOnRight = false,
+        widthPx = 195,
+        heightPx = 48
+    )
+
     Row(
-        modifier = modifier
-            .background(ImageProvider(tileBitmap))
-            .padding(horizontal = if (isCompact) 7.dp else 9.dp, vertical = if (isCompact) 4.dp else 6.dp),
+        modifier = rowBgMod,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val timelineAxis: @Composable () -> Unit = {
+            Image(
+                provider = ImageProvider(timelineBmp),
+                contentDescription = null,
+                modifier = GlanceModifier
+                    .width(16.dp)
+                    .fillMaxHeight()
+            )
+        }
+        val timeColumn: @Composable () -> Unit = {
+            Column(
+                horizontalAlignment = Alignment.Start,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = item.timeRangeText,
+                    style = TextStyle(
+                        color = ColorProvider(if (item.isFinishedToday) Color(0xFF94A3B8) else if (isDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)),
+                        fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    maxLines = 1
+                )
+                if (!item.isToday && !item.isOngoing) {
+                    Text(
+                        text = item.dayName,
+                        style = TextStyle(
+                            color = ColorProvider(subColor),
+                            fontSize = (8.5f * fontScale).coerceIn(7.5f, 11f).sp
+                        ),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        val courseInfoColumn: @Composable (GlanceModifier) -> Unit = { colMod ->
+            Column(
+                modifier = colMod,
+                horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    provider = ImageProvider(courseBmp),
+                    contentDescription = item.courseName,
+                    modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+                )
+                if (subDetails.isNotBlank()) {
+                    Spacer(modifier = GlanceModifier.height(1.dp))
+                    Text(
+                        text = subDetails,
+                        style = TextStyle(
+                            color = ColorProvider(subColor),
+                            fontSize = (9f * fontScale).coerceIn(8f, 12f).sp,
+                            textAlign = physicalRightTextAlign()
+                        ),
+                        maxLines = 1,
+                        modifier = GlanceModifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+        val statusPillView: @Composable () -> Unit = {
+            Box(
+                modifier = GlanceModifier
+                    .background(ImageProvider(activePillBmp))
+                    .padding(start = 14.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = dayBadge,
+                    style = TextStyle(
+                        color = ColorProvider(if (isDark) Color.White else Color(0xFF064E3B)),
+                        fontSize = (8.5f * fontScale).coerceIn(7.5f, 11.5f).sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
+
         if (!isSystemRtl) {
-            // Physical LEFT on LTR
-            Column(
-                modifier = GlanceModifier.defaultWeight(),
-                horizontalAlignment = physicalRightHorizontalAlignment(false),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ClassStatusBadgePill(item.shortRemainingBadge, badgeBg, badgeFg, fontScale)
-                    Spacer(modifier = GlanceModifier.defaultWeight())
-                    Image(
-                        provider = ImageProvider(courseBmp),
-                        contentDescription = item.courseName,
-                        modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
-                    )
-                }
-                Spacer(modifier = GlanceModifier.height(2.dp))
-                ClassMetaRow(metaSummary, metaColor, fontScale, isSystemRtl = false)
+            // Physical LEFT -> RIGHT: Timeline dot + Time | Status pill (if highlighted) | Course + meta on RIGHT
+            timelineAxis()
+            Spacer(modifier = GlanceModifier.width(5.dp))
+            timeColumn()
+            if (isHighlighted && !isCompact) {
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                statusPillView()
             }
             Spacer(modifier = GlanceModifier.width(6.dp))
-            Box(
-                modifier = GlanceModifier
-                    .width(3.dp)
-                    .fillMaxHeight()
-                    .background(timelineAccent)
-            ) {}
+            courseInfoColumn(GlanceModifier.defaultWeight())
         } else {
-            // Physical RIGHT on RTL: vertical timeline stripe first
-            Box(
-                modifier = GlanceModifier
-                    .width(3.dp)
-                    .fillMaxHeight()
-                    .background(timelineAccent)
-            ) {}
-            Spacer(modifier = GlanceModifier.width(6.dp))
-            Column(
-                modifier = GlanceModifier.defaultWeight(),
-                horizontalAlignment = physicalRightHorizontalAlignment(true),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        provider = ImageProvider(courseBmp),
-                        contentDescription = item.courseName,
-                        modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
-                    )
-                    Spacer(modifier = GlanceModifier.defaultWeight())
-                    ClassStatusBadgePill(item.shortRemainingBadge, badgeBg, badgeFg, fontScale)
-                }
-                Spacer(modifier = GlanceModifier.height(2.dp))
-                ClassMetaRow(metaSummary, metaColor, fontScale, isSystemRtl = true)
+            // RTL host: first child -> physical RIGHT (Course + meta), middle Status/Time, last -> physical LEFT (Timeline)
+            courseInfoColumn(GlanceModifier.defaultWeight())
+            if (isHighlighted && !isCompact) {
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                statusPillView()
             }
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            timeColumn()
+            Spacer(modifier = GlanceModifier.width(5.dp))
+            timelineAxis()
         }
-    }
-}
-
-@Composable
-private fun ClassMetaRow(
-    metaSummary: String,
-    metaColor: Color,
-    fontScale: Float,
-    isSystemRtl: Boolean
-) {
-    Row(
-        modifier = GlanceModifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (isSystemRtl) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_clock),
-                contentDescription = null,
-                modifier = GlanceModifier.size(11.dp)
-            )
-            Spacer(modifier = GlanceModifier.width(4.dp))
-            Text(
-                text = metaSummary,
-                style = TextStyle(
-                    color = ColorProvider(metaColor),
-                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 13f).sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = physicalRightTextAlign()
-                ),
-                maxLines = 1,
-                modifier = GlanceModifier.defaultWeight()
-            )
-        } else {
-            Text(
-                text = metaSummary,
-                style = TextStyle(
-                    color = ColorProvider(metaColor),
-                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 13f).sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = physicalRightTextAlign()
-                ),
-                maxLines = 1,
-                modifier = GlanceModifier.defaultWeight()
-            )
-            Spacer(modifier = GlanceModifier.width(4.dp))
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_clock),
-                contentDescription = null,
-                modifier = GlanceModifier.size(11.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ClassStatusBadgePill(
-    label: String,
-    badgeBg: Int,
-    badgeFg: Color,
-    fontScale: Float
-) {
-    Box(
-        modifier = GlanceModifier
-            .background(ImageProvider(badgeBg))
-            .padding(horizontal = 7.dp, vertical = 2.dp)
-    ) {
-        Text(
-            text = label,
-            style = TextStyle(
-                color = ColorProvider(badgeFg),
-                fontSize = (9f * fontScale).coerceIn(8f, 12.5f).sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            ),
-            maxLines = 1
-        )
     }
 }
 

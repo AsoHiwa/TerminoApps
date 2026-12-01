@@ -36,6 +36,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -120,8 +121,8 @@ class ExamCountdownWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
             DpSize(110.dp, 90.dp),
-            DpSize(220.dp, 120.dp),
-            DpSize(300.dp, 200.dp)
+            DpSize(220.dp, 130.dp),
+            DpSize(310.dp, 185.dp)
         )
     )
 
@@ -195,7 +196,7 @@ private fun ExamCountdownWidgetContent(
     val context = LocalContext.current
     val size = LocalSize.current
     val isCompact = size.width < 205.dp || size.height < 110.dp
-    val isExpanded = size.width >= 285.dp && size.height >= 165.dp
+    val isExpanded = size.width >= 290.dp && size.height >= 160.dp
 
     val effectiveCount = if (isCompact) 1 else displayCount.coerceIn(1, 2)
     val (resolvedIndex, shownExams) = resolveExamPageWindow(payload.exams, pageIndex, effectiveCount)
@@ -204,91 +205,858 @@ private fun ExamCountdownWidgetContent(
         opacityPercent = appearance.bgOpacityPercent,
         isDark = isDark
     )
-    val outerPadH = if (isCompact) 7.dp else 10.dp
-    val outerPadV = if (isCompact) 6.dp else 9.dp
     val showPager = payload.exams.size > 1
+    val outerPadH = if (isCompact) 8.dp else 12.dp
+    val outerPadV = if (isCompact) 7.dp else 10.dp
 
-    Column(
+    Box(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(ImageProvider(bgBitmap))
             .padding(horizontal = outerPadH, vertical = outerPadV)
             .clickable(actionStartIntentActivity(openExamsIntent))
     ) {
-        ExamWidgetHeaderRow(
-            context = context,
-            selectedFont = payload.selectedFont,
-            totalExams = payload.exams.size,
-            currentIndex = resolvedIndex,
-            showPager = showPager,
-            showReminderBadge = showReminderBadge && payload.examRemindersEnabled && !isCompact,
-            isCompact = isCompact,
-            isDark = isDark,
-            fontScale = fontScale,
-            isSystemRtl = isSystemRtl,
-            usePersianDigits = payload.usePersianDigits,
-            configIntent = configIntent
-        )
+        when {
+            shownExams.isEmpty() -> {
+                EmptyExamAuroraState(
+                    context = context,
+                    payload = payload,
+                    isCompact = isCompact,
+                    isDark = isDark,
+                    fontScale = fontScale,
+                    isSystemRtl = isSystemRtl,
+                    appearance = appearance,
+                    configIntent = configIntent
+                )
+            }
+            shownExams.size == 1 && !isCompact -> {
+                SingleExamAuroraHeroLayout(
+                    context = context,
+                    payload = payload,
+                    item = shownExams.first(),
+                    totalExams = payload.exams.size,
+                    currentIndex = resolvedIndex,
+                    showPager = showPager,
+                    showReminderBadge = showReminderBadge && payload.examRemindersEnabled,
+                    showTime = showTime,
+                    showLocation = showLocation,
+                    showSeat = showSeat,
+                    isExpanded = isExpanded,
+                    appearance = appearance,
+                    isDark = isDark,
+                    isSystemRtl = isSystemRtl,
+                    configIntent = configIntent
+                )
+            }
+            shownExams.size == 1 -> {
+                CompactSingleExamLayout(
+                    context = context,
+                    payload = payload,
+                    item = shownExams.first(),
+                    totalExams = payload.exams.size,
+                    showPager = showPager,
+                    showTime = showTime,
+                    appearance = appearance,
+                    isDark = isDark,
+                    isSystemRtl = isSystemRtl,
+                    configIntent = configIntent
+                )
+            }
+            else -> {
+                MultiExamAuroraLayout(
+                    context = context,
+                    payload = payload,
+                    shownExams = shownExams,
+                    totalExams = payload.exams.size,
+                    currentIndex = resolvedIndex,
+                    showPager = showPager,
+                    showReminderBadge = showReminderBadge && payload.examRemindersEnabled,
+                    showTime = showTime,
+                    showLocation = showLocation,
+                    showSeat = showSeat,
+                    isCompact = isCompact,
+                    appearance = appearance,
+                    isDark = isDark,
+                    isSystemRtl = isSystemRtl,
+                    configIntent = configIntent
+                )
+            }
+        }
+    }
+}
 
-        Spacer(modifier = GlanceModifier.height(if (isCompact) 4.dp else 6.dp))
+@Composable
+private fun SingleExamAuroraHeroLayout(
+    context: Context,
+    payload: ExamWidgetPayload,
+    item: UpcomingExamWidgetItem,
+    totalExams: Int,
+    currentIndex: Int,
+    showPager: Boolean,
+    showReminderBadge: Boolean,
+    showTime: Boolean,
+    showLocation: Boolean,
+    showSeat: Boolean,
+    isExpanded: Boolean,
+    appearance: WidgetAppearancePrefs,
+    isDark: Boolean,
+    isSystemRtl: Boolean,
+    configIntent: Intent
+) {
+    val fontScale = appearance.fontScale
+    val heroArtSize = if (isExpanded) 118.dp else 88.dp
 
-        if (shownExams.isEmpty()) {
-            val emptyTile = WidgetVisualRenderer.renderExamGlassTile(
-                opacityPercent = appearance.bgOpacityPercent,
-                isPrimary = true,
-                isDark = isDark
+    val heroArtwork: @Composable (GlanceModifier) -> Unit = { mod ->
+        Box(
+            modifier = mod.fillMaxHeight(),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.img_widget_exam_hero_3d),
+                contentDescription = "امتحان بعدی",
+                modifier = GlanceModifier.size(heroArtSize)
             )
-            Box(
-                modifier = GlanceModifier
-                    .fillMaxSize()
-                    .background(ImageProvider(emptyTile))
-                    .padding(if (isCompact) 7.dp else 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+        }
+    }
+
+    val detailsSide: @Composable (GlanceModifier) -> Unit = { mod ->
+        SingleExamAuroraRightZone(
+            context = context,
+            payload = payload,
+            item = item,
+            totalExams = totalExams,
+            currentIndex = currentIndex,
+            showPager = showPager,
+            showReminderBadge = showReminderBadge,
+            showTime = showTime,
+            showLocation = showLocation,
+            showSeat = showSeat,
+            isExpanded = isExpanded,
+            appearance = appearance,
+            isDark = isDark,
+            isSystemRtl = isSystemRtl,
+            fontScale = fontScale,
+            configIntent = configIntent,
+            modifier = mod
+        )
+    }
+
+    Row(
+        modifier = GlanceModifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isSystemRtl) {
+            // RTL host: first child -> physical RIGHT; second child -> physical LEFT
+            detailsSide(GlanceModifier.defaultWeight().fillMaxHeight())
+            Spacer(modifier = GlanceModifier.width(4.dp))
+            heroArtwork(GlanceModifier.width(if (isExpanded) 122.dp else 90.dp))
+        } else {
+            // LTR host: first child -> physical LEFT; second child -> physical RIGHT
+            heroArtwork(GlanceModifier.width(if (isExpanded) 122.dp else 90.dp))
+            Spacer(modifier = GlanceModifier.width(4.dp))
+            detailsSide(GlanceModifier.defaultWeight().fillMaxHeight())
+        }
+    }
+}
+
+@Composable
+private fun SingleExamAuroraRightZone(
+    context: Context,
+    payload: ExamWidgetPayload,
+    item: UpcomingExamWidgetItem,
+    totalExams: Int,
+    currentIndex: Int,
+    showPager: Boolean,
+    showReminderBadge: Boolean,
+    showTime: Boolean,
+    showLocation: Boolean,
+    showSeat: Boolean,
+    isExpanded: Boolean,
+    appearance: WidgetAppearancePrefs,
+    isDark: Boolean,
+    isSystemRtl: Boolean,
+    fontScale: Float,
+    configIntent: Intent,
+    modifier: GlanceModifier = GlanceModifier
+) {
+    val ringSize = if (isExpanded) 82.dp else 64.dp
+    val ringBitmap = WidgetVisualRenderer.renderExamRingGlowBitmap(
+        daysRemaining = item.daysRemaining,
+        px = 220,
+        isDark = isDark
+    )
+    val daysMain = when (item.daysRemaining) {
+        0L -> "امروز"
+        1L -> "فردا"
+        else -> DigitFormatter.formatNumber(item.daysRemaining.toInt(), payload.usePersianDigits)
+    }
+    val headlineText = when (item.daysRemaining) {
+        0L -> "امروز\nامتحان بعدی"
+        1L -> "فردا\nامتحان بعدی"
+        else -> "روز تا\nامتحان بعدی"
+    }
+    val ringNumColor = when {
+        item.urgency == ExamUrgency.TODAY || item.urgency == ExamUrgency.TOMORROW ->
+            if (isDark) Color(0xFFFDE047) else Color(0xFFBE123C)
+        isDark -> Color.White
+        else -> Color(0xFF4A044E)
+    }
+    val headlineColor = if (isDark) Color.White else Color(0xFF3B0764)
+    val mainSp = if (item.daysRemaining <= 1L) {
+        ((if (isExpanded) 15f else 12.5f) * fontScale).coerceIn(11f, 19f)
+    } else {
+        ((if (isExpanded) 30f else 24f) * fontScale).coerceIn(20f, 36f)
+    }
+
+    val ringNumBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = daysMain,
+        appFont = payload.selectedFont,
+        textSizeSp = mainSp,
+        colorArgb = ringNumColor.toArgb(),
+        isBold = true,
+        maxWidthDp = if (isExpanded) 68 else 54,
+        centered = true
+    )
+    val headlineBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = headlineText,
+        appFont = payload.selectedFont,
+        textSizeSp = ((if (isExpanded) 13.5f else 11.5f) * fontScale).coerceIn(10f, 16.5f),
+        colorArgb = headlineColor.toArgb(),
+        isBold = true,
+        maxWidthDp = 120,
+        maxLines = 2
+    )
+
+    val pillBg = WidgetVisualRenderer.renderAuroraPillBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        borderColorArgb = if (isDark) 0x55FFFFFF else 0x44C026D3,
+        fillTopArgb = if (isDark) 0x8A2A1044.toInt() else 0xDDFDF2F8.toInt(),
+        fillBottomArgb = if (isDark) 0xB818082E.toInt() else 0xDDF3E8FF.toInt(),
+        widthPx = 360,
+        heightPx = 56
+    )
+    val reminderPillBg = WidgetVisualRenderer.renderAuroraPillBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        borderColorArgb = if (isDark) 0x664ADE80 else 0x5516A34A,
+        fillTopArgb = if (isDark) 0x88142E24.toInt() else 0xDDDCFCE7.toInt(),
+        fillBottomArgb = if (isDark) 0xAA0C1E19.toInt() else 0xDDD1FAE5.toInt(),
+        dotColorArgb = 0xFF22C55E.toInt(),
+        dotOnRight = false,
+        widthPx = 220,
+        heightPx = 52
+    )
+    val circleBtnBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        accentColorArgb = if (isDark) 0xFFFDBA74.toInt() else 0xFFEA580C.toInt()
+    )
+
+    Column(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl)
+    ) {
+        // Top mini strip: Settings + reminder status badge + optional page counter
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val controlsBlock: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = GlanceModifier
+                            .size(24.dp)
+                            .background(ImageProvider(circleBtnBg))
+                            .clickable(actionStartIntentActivity(configIntent)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            provider = ImageProvider(R.drawable.ic_widget_settings),
+                            contentDescription = "تنظیمات ویجت",
+                            modifier = GlanceModifier.size(12.dp)
+                        )
+                    }
+                    if (showPager) {
+                        Spacer(modifier = GlanceModifier.width(4.dp))
+                        Text(
+                            text = "${DigitFormatter.formatNumber(currentIndex + 1, payload.usePersianDigits)}/${DigitFormatter.formatNumber(totalExams, payload.usePersianDigits)}",
+                            style = TextStyle(
+                                color = ColorProvider(if (isDark) ExamTextGold else Color(0xFF7C2D12)),
+                                fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            val reminderBlock: @Composable () -> Unit = {
+                if (showReminderBadge) {
+                    Box(
+                        modifier = GlanceModifier
+                            .background(ImageProvider(reminderPillBg))
+                            .padding(start = 15.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "یادآوری فعال",
+                            style = TextStyle(
+                                color = ColorProvider(if (isDark) Color(0xFFE2FBE8) else Color(0xFF14532D)),
+                                fontSize = (9f * fontScale).coerceIn(8f, 11.5f).sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            if (isSystemRtl) {
+                controlsBlock()
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                reminderBlock()
+            } else {
+                controlsBlock()
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                reminderBlock()
+            }
+        }
+
+        Spacer(modifier = GlanceModifier.defaultWeight())
+
+        // Middle Hero Row: Bold "روز تا امتحان بعدی" beside huge glowing countdown ring with numeral inside
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val ringComposable: @Composable () -> Unit = {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = GlanceModifier.size(ringSize)
                 ) {
-                    if (isSystemRtl) {
-                        Column(
-                            modifier = GlanceModifier.defaultWeight(),
-                            horizontalAlignment = physicalRightHorizontalAlignment(true)
+                    Image(
+                        provider = ImageProvider(ringBitmap),
+                        contentDescription = null,
+                        modifier = GlanceModifier.fillMaxSize()
+                    )
+                    Image(
+                        provider = ImageProvider(ringNumBmp),
+                        contentDescription = daysMain,
+                        modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+                    )
+                }
+            }
+            val headlineComposable: @Composable () -> Unit = {
+                Image(
+                    provider = ImageProvider(headlineBmp),
+                    contentDescription = "روز تا امتحان بعدی",
+                    modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+                )
+            }
+
+            if (isSystemRtl) {
+                // Physical RIGHT: ring; beside it on physical LEFT: headline
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                headlineComposable()
+                Spacer(modifier = GlanceModifier.width(8.dp))
+                ringComposable()
+            } else {
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                headlineComposable()
+                Spacer(modifier = GlanceModifier.width(8.dp))
+                ringComposable()
+            }
+        }
+
+        Spacer(modifier = GlanceModifier.defaultWeight())
+
+        // Bottom Frosted Pills: Course Title Pill + Date/Time Pill beside sleek circular pager button
+        Column(
+            modifier = GlanceModifier.fillMaxWidth(),
+            horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            val courseBmp = WidgetVisualRenderer.renderFontTextBitmap(
+                context = context,
+                text = item.courseName,
+                appFont = payload.selectedFont,
+                textSizeSp = ((if (isExpanded) 12.5f else 11.5f) * fontScale).coerceIn(10f, 15.5f),
+                colorArgb = (if (isDark) Color.White else Color(0xFF1E1B4B)).toArgb(),
+                isBold = true,
+                maxWidthDp = 175
+            )
+            // Course name pill
+            Row(
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .background(ImageProvider(pillBg))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isSystemRtl) {
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_widget_graduation),
+                        contentDescription = null,
+                        modifier = GlanceModifier.size(14.dp)
+                    )
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    Image(
+                        provider = ImageProvider(courseBmp),
+                        contentDescription = item.courseName,
+                        modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+                    )
+                    Spacer(modifier = GlanceModifier.defaultWeight())
+                } else {
+                    Spacer(modifier = GlanceModifier.defaultWeight())
+                    Image(
+                        provider = ImageProvider(courseBmp),
+                        contentDescription = item.courseName,
+                        modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+                    )
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_widget_graduation),
+                        contentDescription = null,
+                        modifier = GlanceModifier.size(14.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = GlanceModifier.height(4.dp))
+
+            val dateTimeParts = buildList {
+                add(item.jalaliNumericDateText)
+                if (showTime) add(item.timeText)
+                if (isExpanded && showLocation && item.location.isNotBlank()) add(item.location)
+                if (isExpanded && showSeat && item.seatNumber.isNotBlank()) {
+                    add("صندلی ${DigitFormatter.formatDigits(item.seatNumber, payload.usePersianDigits)}")
+                }
+            }
+            val metaText = dateTimeParts.joinToString("  |  ")
+
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val pagerActionButton: @Composable () -> Unit = {
+                    if (showPager) {
+                        Box(
+                            modifier = GlanceModifier
+                                .size(26.dp)
+                                .background(ImageProvider(circleBtnBg))
+                                .clickable(
+                                    actionRunCallback<StepExamPageAction>(
+                                        actionParametersOf(
+                                            PARAM_TOTAL_EXAMS to totalExams,
+                                            PARAM_PAGE_STEP to 1
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
                         ) {
-                            EmptyExamTextBlock(context, payload.selectedFont, payload.hasAnyProfile, fontScale, isDark)
-                        }
-                        if (!isCompact) {
-                            Spacer(modifier = GlanceModifier.width(8.dp))
                             Image(
-                                provider = ImageProvider(R.drawable.img_widget_hourglass_3d),
-                                contentDescription = null,
-                                modifier = GlanceModifier.size(42.dp)
+                                provider = ImageProvider(R.drawable.ic_widget_chevron_left),
+                                contentDescription = "امتحان بعدی",
+                                modifier = GlanceModifier.size(13.dp)
                             )
                         }
                     } else {
-                        if (!isCompact) {
-                            Image(
-                                provider = ImageProvider(R.drawable.img_widget_hourglass_3d),
-                                contentDescription = null,
-                                modifier = GlanceModifier.size(42.dp)
-                            )
-                            Spacer(modifier = GlanceModifier.width(8.dp))
-                        }
-                        Column(
-                            modifier = GlanceModifier.defaultWeight(),
-                            horizontalAlignment = physicalRightHorizontalAlignment(false)
+                        Box(
+                            modifier = GlanceModifier
+                                .size(26.dp)
+                                .background(ImageProvider(circleBtnBg))
+                                .clickable(actionRunCallback<RefreshExamWidgetAction>()),
+                            contentAlignment = Alignment.Center
                         ) {
-                            EmptyExamTextBlock(context, payload.selectedFont, payload.hasAnyProfile, fontScale, isDark)
+                            Image(
+                                provider = ImageProvider(R.drawable.ic_widget_refresh),
+                                contentDescription = "به‌روزرسانی",
+                                modifier = GlanceModifier.size(13.dp)
+                            )
+                        }
+                    }
+                }
+
+                val dateTimePill: @Composable (GlanceModifier) -> Unit = { pillMod ->
+                    Row(
+                        modifier = pillMod
+                            .background(ImageProvider(pillBg))
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isSystemRtl) {
+                            Image(
+                                provider = ImageProvider(R.drawable.ic_widget_clock),
+                                contentDescription = null,
+                                modifier = GlanceModifier.size(11.dp)
+                            )
+                            Spacer(modifier = GlanceModifier.width(5.dp))
+                            Text(
+                                text = metaText,
+                                style = TextStyle(
+                                    color = ColorProvider(if (isDark) ExamTextWarm else Color(0xFF4A044E)),
+                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = physicalRightTextAlign()
+                                ),
+                                maxLines = 1,
+                                modifier = GlanceModifier.defaultWeight()
+                            )
+                        } else {
+                            Text(
+                                text = metaText,
+                                style = TextStyle(
+                                    color = ColorProvider(if (isDark) ExamTextWarm else Color(0xFF4A044E)),
+                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = physicalRightTextAlign()
+                                ),
+                                maxLines = 1,
+                                modifier = GlanceModifier.defaultWeight()
+                            )
+                            Spacer(modifier = GlanceModifier.width(5.dp))
+                            Image(
+                                provider = ImageProvider(R.drawable.ic_widget_clock),
+                                contentDescription = null,
+                                modifier = GlanceModifier.size(11.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (isSystemRtl) {
+                    // Physical RIGHT: date/time pill; Physical LEFT: circular chevron button
+                    dateTimePill(GlanceModifier.defaultWeight())
+                    Spacer(modifier = GlanceModifier.width(5.dp))
+                    pagerActionButton()
+                } else {
+                    // Physical LEFT: circular chevron button; Physical RIGHT: date/time pill
+                    pagerActionButton()
+                    Spacer(modifier = GlanceModifier.width(5.dp))
+                    dateTimePill(GlanceModifier.defaultWeight())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactSingleExamLayout(
+    context: Context,
+    payload: ExamWidgetPayload,
+    item: UpcomingExamWidgetItem,
+    totalExams: Int,
+    showPager: Boolean,
+    showTime: Boolean,
+    appearance: WidgetAppearancePrefs,
+    isDark: Boolean,
+    isSystemRtl: Boolean,
+    configIntent: Intent
+) {
+    val fontScale = appearance.fontScale
+    val ringBmp = WidgetVisualRenderer.renderExamRingGlowBitmap(item.daysRemaining, px = 156, isDark = isDark)
+    val daysMain = when (item.daysRemaining) {
+        0L -> "امروز"
+        1L -> "فردا"
+        else -> DigitFormatter.formatNumber(item.daysRemaining.toInt(), payload.usePersianDigits)
+    }
+    val numBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = daysMain,
+        appFont = payload.selectedFont,
+        textSizeSp = (if (item.daysRemaining <= 1L) 11f else 17f) * fontScale,
+        colorArgb = (if (isDark) Color.White else Color(0xFF4A044E)).toArgb(),
+        isBold = true,
+        maxWidthDp = 44,
+        centered = true
+    )
+    val courseBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = item.courseName,
+        appFont = payload.selectedFont,
+        textSizeSp = (11.5f * fontScale).coerceIn(10f, 15f),
+        colorArgb = (if (isDark) Color.White else Color(0xFF1E1B4B)).toArgb(),
+        isBold = true,
+        maxWidthDp = 110
+    )
+    val circleBtnBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(appearance.bgOpacityPercent, isDark)
+
+    Column(
+        modifier = GlanceModifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .size(21.dp)
+                    .background(ImageProvider(circleBtnBg))
+                    .clickable(actionStartIntentActivity(configIntent)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_settings),
+                    contentDescription = "تنظیمات ویجت",
+                    modifier = GlanceModifier.size(11.dp)
+                )
+            }
+            if (showPager) {
+                Spacer(modifier = GlanceModifier.width(4.dp))
+                Box(
+                    modifier = GlanceModifier
+                        .size(21.dp)
+                        .background(ImageProvider(circleBtnBg))
+                        .clickable(
+                            actionRunCallback<StepExamPageAction>(
+                                actionParametersOf(PARAM_TOTAL_EXAMS to totalExams, PARAM_PAGE_STEP to 1)
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_widget_chevron_left),
+                        contentDescription = "امتحان بعدی",
+                        modifier = GlanceModifier.size(11.dp)
+                    )
+                }
+            }
+            Spacer(modifier = GlanceModifier.defaultWeight())
+            Text(
+                text = "امتحان بعدی",
+                style = TextStyle(
+                    color = ColorProvider(if (isDark) ExamTextWarm else Color(0xFF4A044E)),
+                    fontSize = (10f * fontScale).coerceIn(9f, 13f).sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                maxLines = 1
+            )
+        }
+
+        Spacer(modifier = GlanceModifier.defaultWeight())
+
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val ringBox: @Composable () -> Unit = {
+                Box(contentAlignment = Alignment.Center, modifier = GlanceModifier.size(46.dp)) {
+                    Image(provider = ImageProvider(ringBmp), contentDescription = null, modifier = GlanceModifier.fillMaxSize())
+                    Image(provider = ImageProvider(numBmp), contentDescription = daysMain, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                }
+            }
+            val metaCol: @Composable (GlanceModifier) -> Unit = { mod ->
+                Column(
+                    modifier = mod,
+                    horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl)
+                ) {
+                    Image(provider = ImageProvider(courseBmp), contentDescription = item.courseName, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                    Text(
+                        text = if (showTime) "${item.jalaliNumericDateText} • ${item.timeText}" else item.jalaliNumericDateText,
+                        style = TextStyle(
+                            color = ColorProvider(if (isDark) ExamTextGold else Color(0xFF9A3412)),
+                            fontSize = (9f * fontScale).coerceIn(8f, 12f).sp,
+                            textAlign = physicalRightTextAlign()
+                        ),
+                        maxLines = 1
+                    )
+                }
+            }
+            if (isSystemRtl) {
+                metaCol(GlanceModifier.defaultWeight())
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                ringBox()
+            } else {
+                ringBox()
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                metaCol(GlanceModifier.defaultWeight())
+            }
+        }
+    }
+}
+
+@Composable
+private fun MultiExamAuroraLayout(
+    context: Context,
+    payload: ExamWidgetPayload,
+    shownExams: List<UpcomingExamWidgetItem>,
+    totalExams: Int,
+    currentIndex: Int,
+    showPager: Boolean,
+    showReminderBadge: Boolean,
+    showTime: Boolean,
+    showLocation: Boolean,
+    showSeat: Boolean,
+    isCompact: Boolean,
+    appearance: WidgetAppearancePrefs,
+    isDark: Boolean,
+    isSystemRtl: Boolean,
+    configIntent: Intent
+) {
+    val fontScale = appearance.fontScale
+    val circleBtnBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        accentColorArgb = if (isDark) 0xFFFDBA74.toInt() else 0xFFEA580C.toInt()
+    )
+    val reminderPillBg = WidgetVisualRenderer.renderAuroraPillBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        borderColorArgb = if (isDark) 0x664ADE80 else 0x5516A34A,
+        fillTopArgb = if (isDark) 0x88142E24.toInt() else 0xDDDCFCE7.toInt(),
+        fillBottomArgb = if (isDark) 0xAA0C1E19.toInt() else 0xDDD1FAE5.toInt(),
+        dotColorArgb = 0xFF22C55E.toInt(),
+        dotOnRight = false,
+        widthPx = 210,
+        heightPx = 50
+    )
+    val titleColor = if (isDark) ExamTextWarm else Color(0xFF4A044E)
+    val titleBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = "امتحان‌های پیش‌رو",
+        appFont = payload.selectedFont,
+        textSizeSp = (12.5f * fontScale).coerceIn(10.5f, 16f),
+        colorArgb = titleColor.toArgb(),
+        isBold = true,
+        maxWidthDp = 140
+    )
+
+    Column(
+        modifier = GlanceModifier.fillMaxSize(),
+        verticalAlignment = Alignment.Top
+    ) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val actionsBlock: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = GlanceModifier
+                            .size(24.dp)
+                            .background(ImageProvider(circleBtnBg))
+                            .clickable(actionStartIntentActivity(configIntent)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            provider = ImageProvider(R.drawable.ic_widget_settings),
+                            contentDescription = "تنظیمات ویجت",
+                            modifier = GlanceModifier.size(12.dp)
+                        )
+                    }
+                    Spacer(modifier = GlanceModifier.width(4.dp))
+                    if (showPager) {
+                        Box(
+                            modifier = GlanceModifier
+                                .size(24.dp)
+                                .background(ImageProvider(circleBtnBg))
+                                .clickable(
+                                    actionRunCallback<StepExamPageAction>(
+                                        actionParametersOf(PARAM_TOTAL_EXAMS to totalExams, PARAM_PAGE_STEP to -1)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(provider = ImageProvider(R.drawable.ic_widget_chevron_right), contentDescription = "امتحان قبلی", modifier = GlanceModifier.size(12.dp))
+                        }
+                        Spacer(modifier = GlanceModifier.width(3.dp))
+                        Text(
+                            text = "${DigitFormatter.formatNumber(currentIndex + 1, payload.usePersianDigits)}/${DigitFormatter.formatNumber(totalExams, payload.usePersianDigits)}",
+                            style = TextStyle(
+                                color = ColorProvider(if (isDark) ExamTextGold else Color(0xFF7C2D12)),
+                                fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1
+                        )
+                        Spacer(modifier = GlanceModifier.width(3.dp))
+                        Box(
+                            modifier = GlanceModifier
+                                .size(24.dp)
+                                .background(ImageProvider(circleBtnBg))
+                                .clickable(
+                                    actionRunCallback<StepExamPageAction>(
+                                        actionParametersOf(PARAM_TOTAL_EXAMS to totalExams, PARAM_PAGE_STEP to 1)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(provider = ImageProvider(R.drawable.ic_widget_chevron_left), contentDescription = "امتحان بعدی", modifier = GlanceModifier.size(12.dp))
+                        }
+                    } else {
+                        Box(
+                            modifier = GlanceModifier
+                                .size(24.dp)
+                                .background(ImageProvider(circleBtnBg))
+                                .clickable(actionRunCallback<RefreshExamWidgetAction>()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(provider = ImageProvider(R.drawable.ic_widget_refresh), contentDescription = "به‌روزرسانی", modifier = GlanceModifier.size(12.dp))
+                        }
+                    }
+                    if (showReminderBadge) {
+                        Spacer(modifier = GlanceModifier.width(5.dp))
+                        Box(
+                            modifier = GlanceModifier
+                                .background(ImageProvider(reminderPillBg))
+                                .padding(start = 14.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "یادآوری فعال",
+                                style = TextStyle(
+                                    color = ColorProvider(if (isDark) Color(0xFFE2FBE8) else Color(0xFF14532D)),
+                                    fontSize = (8.5f * fontScale).coerceIn(8f, 11f).sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
+                            )
                         }
                     }
                 }
             }
-        } else if (shownExams.size == 1) {
-            SingleExamShowcaseCard(
+
+            val titleBlock: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!isSystemRtl) {
+                        Image(provider = ImageProvider(titleBmp), contentDescription = "امتحان‌های پیش‌رو", modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                        Spacer(modifier = GlanceModifier.width(5.dp))
+                        Image(provider = ImageProvider(R.drawable.ic_widget_exam), contentDescription = null, modifier = GlanceModifier.size(18.dp))
+                    } else {
+                        Image(provider = ImageProvider(R.drawable.ic_widget_exam), contentDescription = null, modifier = GlanceModifier.size(18.dp))
+                        Spacer(modifier = GlanceModifier.width(5.dp))
+                        Image(provider = ImageProvider(titleBmp), contentDescription = "امتحان‌های پیش‌رو", modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                    }
+                }
+            }
+
+            if (isSystemRtl) {
+                titleBlock()
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                actionsBlock()
+            } else {
+                actionsBlock()
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                titleBlock()
+            }
+        }
+
+        Spacer(modifier = GlanceModifier.height(6.dp))
+
+        shownExams.forEachIndexed { index, item ->
+            MultiExamAuroraRow(
                 context = context,
                 selectedFont = payload.selectedFont,
-                item = shownExams.first(),
+                item = item,
+                isPrimary = index == 0,
                 isCompact = isCompact,
-                isExpanded = isExpanded,
                 showTime = showTime,
                 showLocation = showLocation,
                 showSeat = showSeat,
@@ -296,617 +1064,19 @@ private fun ExamCountdownWidgetContent(
                 appearance = appearance,
                 isDark = isDark,
                 isSystemRtl = isSystemRtl,
-                modifier = GlanceModifier.fillMaxSize()
-            )
-        } else {
-            Column(
-                modifier = GlanceModifier.fillMaxSize(),
-                verticalAlignment = Alignment.Top
-            ) {
-                shownExams.forEachIndexed { index, item ->
-                    MultiExamRowCard(
-                        context = context,
-                        selectedFont = payload.selectedFont,
-                        item = item,
-                        isPrimary = index == 0,
-                        isCompact = isCompact,
-                        showTime = showTime,
-                        showLocation = showLocation,
-                        showSeat = showSeat,
-                        usePersianDigits = payload.usePersianDigits,
-                        appearance = appearance,
-                        isDark = isDark,
-                        isSystemRtl = isSystemRtl,
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .defaultWeight()
-                    )
-                    if (index == 0) {
-                        Spacer(modifier = GlanceModifier.height(5.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExamWidgetHeaderRow(
-    context: Context,
-    selectedFont: AppFont,
-    totalExams: Int,
-    currentIndex: Int,
-    showPager: Boolean,
-    showReminderBadge: Boolean,
-    isCompact: Boolean,
-    isDark: Boolean,
-    fontScale: Float,
-    isSystemRtl: Boolean,
-    usePersianDigits: Boolean,
-    configIntent: Intent
-) {
-    Row(
-        modifier = GlanceModifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (isSystemRtl) {
-            ExamHeaderTitleGroup(context, selectedFont, isCompact, isDark, fontScale, iconOnRight = false)
-            Spacer(modifier = GlanceModifier.defaultWeight())
-            ExamHeaderActionGroup(
-                totalExams = totalExams,
-                currentIndex = currentIndex,
-                showPager = showPager,
-                showReminderBadge = showReminderBadge,
-                isCompact = isCompact,
-                isDark = isDark,
-                fontScale = fontScale,
-                usePersianDigits = usePersianDigits,
-                configIntent = configIntent
-            )
-        } else {
-            ExamHeaderActionGroup(
-                totalExams = totalExams,
-                currentIndex = currentIndex,
-                showPager = showPager,
-                showReminderBadge = showReminderBadge,
-                isCompact = isCompact,
-                isDark = isDark,
-                fontScale = fontScale,
-                usePersianDigits = usePersianDigits,
-                configIntent = configIntent
-            )
-            Spacer(modifier = GlanceModifier.defaultWeight())
-            ExamHeaderTitleGroup(context, selectedFont, isCompact, isDark, fontScale, iconOnRight = true)
-        }
-    }
-}
-
-@Composable
-private fun ExamHeaderTitleGroup(
-    context: Context,
-    selectedFont: AppFont,
-    isCompact: Boolean,
-    isDark: Boolean,
-    fontScale: Float,
-    iconOnRight: Boolean = false
-) {
-    val titleColor = if (isDark) ExamTextWarm else Color(0xFF4A044E)
-    val titleBmp = WidgetVisualRenderer.renderFontTextBitmap(
-        context = context,
-        text = "امتحان بعدی",
-        appFont = selectedFont,
-        textSizeSp = ((if (isCompact) 11.5f else 13f) * fontScale).coerceIn(10f, 16f),
-        colorArgb = titleColor.toArgb(),
-        isBold = true,
-        maxWidthDp = if (isCompact) 88 else 120
-    )
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (!iconOnRight) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_exam),
-                contentDescription = "امتحان بعدی",
-                modifier = GlanceModifier.size(if (isCompact) 16.dp else 20.dp)
-            )
-            Spacer(modifier = GlanceModifier.width(4.dp))
-        }
-        Image(
-            provider = ImageProvider(titleBmp),
-            contentDescription = "امتحان بعدی",
-            modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
-        )
-        if (iconOnRight) {
-            Spacer(modifier = GlanceModifier.width(4.dp))
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_exam),
-                contentDescription = "امتحان بعدی",
-                modifier = GlanceModifier.size(if (isCompact) 16.dp else 20.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ExamHeaderActionGroup(
-    totalExams: Int,
-    currentIndex: Int,
-    showPager: Boolean,
-    showReminderBadge: Boolean,
-    isCompact: Boolean,
-    isDark: Boolean,
-    fontScale: Float,
-    usePersianDigits: Boolean,
-    configIntent: Intent
-) {
-    val controlBg = if (isDark) R.drawable.widget_card_exam_secondary else R.drawable.widget_gold_pill
-    val btnSize = if (isCompact) 22.dp else 25.dp
-    val iconSize = if (isCompact) 12.dp else 14.dp
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = GlanceModifier
-                .size(btnSize)
-                .background(ImageProvider(controlBg))
-                .clickable(actionStartIntentActivity(configIntent)),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_settings),
-                contentDescription = "تنظیمات ویجت",
-                modifier = GlanceModifier.size(iconSize)
-            )
-        }
-        Spacer(modifier = GlanceModifier.width(4.dp))
-        if (showPager) {
-            Box(
                 modifier = GlanceModifier
-                    .size(btnSize)
-                    .background(ImageProvider(controlBg))
-                    .clickable(
-                        actionRunCallback<StepExamPageAction>(
-                            actionParametersOf(
-                                PARAM_TOTAL_EXAMS to totalExams,
-                                PARAM_PAGE_STEP to -1
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    provider = ImageProvider(R.drawable.ic_widget_chevron_right),
-                    contentDescription = "امتحان قبلی",
-                    modifier = GlanceModifier.size(iconSize)
-                )
-            }
-            if (!isCompact) {
-                Spacer(modifier = GlanceModifier.width(3.dp))
-                Text(
-                    text = "${DigitFormatter.formatNumber(currentIndex + 1, usePersianDigits)}/${DigitFormatter.formatNumber(totalExams, usePersianDigits)}",
-                    style = TextStyle(
-                        color = ColorProvider(if (isDark) ExamTextGold else Color(0xFF7C2D12)),
-                        fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    maxLines = 1
-                )
-                Spacer(modifier = GlanceModifier.width(3.dp))
-            } else {
-                Spacer(modifier = GlanceModifier.width(3.dp))
-            }
-            Box(
-                modifier = GlanceModifier
-                    .size(btnSize)
-                    .background(ImageProvider(controlBg))
-                    .clickable(
-                        actionRunCallback<StepExamPageAction>(
-                            actionParametersOf(
-                                PARAM_TOTAL_EXAMS to totalExams,
-                                PARAM_PAGE_STEP to 1
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    provider = ImageProvider(R.drawable.ic_widget_chevron_left),
-                    contentDescription = "امتحان بعدی",
-                    modifier = GlanceModifier.size(iconSize)
-                )
-            }
-        } else {
-            Box(
-                modifier = GlanceModifier
-                    .size(btnSize)
-                    .background(ImageProvider(controlBg))
-                    .clickable(actionRunCallback<RefreshExamWidgetAction>()),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    provider = ImageProvider(R.drawable.ic_widget_refresh),
-                    contentDescription = "به‌روزرسانی",
-                    modifier = GlanceModifier.size(iconSize)
-                )
-            }
-        }
-        if (showReminderBadge && !isCompact) {
-            Spacer(modifier = GlanceModifier.width(4.dp))
-            Box(
-                modifier = GlanceModifier
-                    .background(ImageProvider(R.drawable.widget_emerald_pill))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = "یادآوری فعال",
-                    style = TextStyle(
-                        color = ColorProvider(Color(0xFF4ADE80)),
-                        fontSize = (8.5f * fontScale).coerceIn(8f, 11f).sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    ),
-                    maxLines = 1
-                )
+                    .fillMaxWidth()
+                    .defaultWeight()
+            )
+            if (index == 0) {
+                Spacer(modifier = GlanceModifier.height(5.dp))
             }
         }
     }
 }
 
 @Composable
-private fun EmptyExamTextBlock(
-    context: Context,
-    selectedFont: AppFont,
-    hasAnyProfile: Boolean,
-    fontScale: Float,
-    isDark: Boolean
-) {
-    val primaryColor = if (isDark) Color.White else Color(0xFF3B0764)
-    val subColor = if (isDark) ExamTextMuted else Color(0xFF6B21A8)
-    val title = if (hasAnyProfile) "امتحان بعدی ثبت نشده" else "پروفایلی یافت نشد"
-    val bmp = WidgetVisualRenderer.renderFontTextBitmap(
-        context = context,
-        text = title,
-        appFont = selectedFont,
-        textSizeSp = (12.5f * fontScale).coerceIn(11f, 16f),
-        colorArgb = primaryColor.toArgb(),
-        isBold = true,
-        maxWidthDp = 175
-    )
-    Image(
-        provider = ImageProvider(bmp),
-        contentDescription = title,
-        modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
-    )
-    Spacer(modifier = GlanceModifier.height(3.dp))
-    Text(
-        text = "برای ثبت تاریخ امتحان وارد ترمینو شوید",
-        style = TextStyle(
-            color = ColorProvider(subColor),
-            fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
-            textAlign = physicalRightTextAlign()
-        ),
-        maxLines = 2
-    )
-}
-
-@Composable
-private fun SingleExamShowcaseCard(
-    context: Context,
-    selectedFont: AppFont,
-    item: UpcomingExamWidgetItem,
-    isCompact: Boolean,
-    isExpanded: Boolean,
-    showTime: Boolean,
-    showLocation: Boolean,
-    showSeat: Boolean,
-    usePersianDigits: Boolean,
-    appearance: WidgetAppearancePrefs,
-    isDark: Boolean,
-    isSystemRtl: Boolean,
-    modifier: GlanceModifier = GlanceModifier
-) {
-    val fontScale = appearance.fontScale
-    val tileBitmap = WidgetVisualRenderer.renderExamGlassTile(
-        opacityPercent = appearance.bgOpacityPercent,
-        isPrimary = true,
-        isDark = isDark
-    )
-    val ringSize = when {
-        isCompact -> 46.dp
-        isExpanded -> 68.dp
-        else -> 58.dp
-    }
-    val ringBitmap = WidgetVisualRenderer.buildCountdownRingBitmap(
-        daysRemaining = item.daysRemaining,
-        px = 180,
-        isDark = isDark
-    )
-    val daysMain = when (item.daysRemaining) {
-        0L -> "امروز"
-        1L -> "فردا"
-        else -> DigitFormatter.formatNumber(item.daysRemaining.toInt(), usePersianDigits)
-    }
-    val daysSub = when (item.daysRemaining) {
-        0L -> "روز آزمون"
-        1L -> "نزدیک"
-        else -> "روز مانده"
-    }
-
-    Row(
-        modifier = modifier
-            .background(ImageProvider(tileBitmap))
-            .padding(horizontal = if (isCompact) 7.dp else 10.dp, vertical = if (isCompact) 5.dp else 7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (isSystemRtl) {
-            ExamSingleDetailsColumn(
-                context = context,
-                selectedFont = selectedFont,
-                item = item,
-                isCompact = isCompact,
-                showTime = showTime,
-                showLocation = showLocation,
-                showSeat = showSeat,
-                usePersianDigits = usePersianDigits,
-                fontScale = fontScale,
-                isDark = isDark,
-                isSystemRtl = true,
-                modifier = GlanceModifier.defaultWeight()
-            )
-            Spacer(modifier = GlanceModifier.width(if (isCompact) 5.dp else 8.dp))
-            ExamCountdownBadgeColumn(
-                context = context,
-                selectedFont = selectedFont,
-                item = item,
-                daysMain = daysMain,
-                daysSub = daysSub,
-                ringSize = ringSize,
-                ringBitmap = ringBitmap,
-                isCompact = isCompact,
-                isDark = isDark,
-                fontScale = fontScale
-            )
-        } else {
-            ExamCountdownBadgeColumn(
-                context = context,
-                selectedFont = selectedFont,
-                item = item,
-                daysMain = daysMain,
-                daysSub = daysSub,
-                ringSize = ringSize,
-                ringBitmap = ringBitmap,
-                isCompact = isCompact,
-                isDark = isDark,
-                fontScale = fontScale
-            )
-            Spacer(modifier = GlanceModifier.width(if (isCompact) 5.dp else 8.dp))
-            ExamSingleDetailsColumn(
-                context = context,
-                selectedFont = selectedFont,
-                item = item,
-                isCompact = isCompact,
-                showTime = showTime,
-                showLocation = showLocation,
-                showSeat = showSeat,
-                usePersianDigits = usePersianDigits,
-                fontScale = fontScale,
-                isDark = isDark,
-                isSystemRtl = false,
-                modifier = GlanceModifier.defaultWeight()
-            )
-        }
-    }
-}
-
-@Composable
-private fun ExamCountdownBadgeColumn(
-    context: Context,
-    selectedFont: AppFont,
-    item: UpcomingExamWidgetItem,
-    daysMain: String,
-    daysSub: String,
-    ringSize: androidx.compose.ui.unit.Dp,
-    ringBitmap: android.graphics.Bitmap,
-    isCompact: Boolean,
-    isDark: Boolean,
-    fontScale: Float
-) {
-    val numberColor = when {
-        item.urgency == ExamUrgency.TODAY || item.urgency == ExamUrgency.TOMORROW -> {
-            if (isDark) Color(0xFFFCA5A5) else Color(0xFFBE123C)
-        }
-        isDark -> ExamTextGold
-        else -> Color(0xFF9A3412)
-    }
-    val subColor = if (isDark) ExamTextMuted else Color(0xFF6B21A8)
-    val mainSp = if (item.daysRemaining <= 1L) {
-        ((if (isCompact) 12.5f else 15.5f) * fontScale).coerceIn(11f, 20f)
-    } else {
-        ((if (isCompact) 19f else 25f) * fontScale).coerceIn(16f, 32f)
-    }
-    val numberBmp = WidgetVisualRenderer.renderFontTextBitmap(
-        context = context,
-        text = daysMain,
-        appFont = selectedFont,
-        textSizeSp = mainSp,
-        colorArgb = numberColor.toArgb(),
-        isBold = true,
-        maxWidthDp = if (isCompact) 56 else 78,
-        centered = true
-    )
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = GlanceModifier.width(if (isCompact) 58.dp else 80.dp)
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = GlanceModifier.size(ringSize)
-        ) {
-            Image(
-                provider = ImageProvider(ringBitmap),
-                contentDescription = null,
-                modifier = GlanceModifier.fillMaxSize()
-            )
-            Image(
-                provider = ImageProvider(R.drawable.img_widget_hourglass_3d),
-                contentDescription = "ساعت شنی",
-                modifier = GlanceModifier.size(if (isCompact) 22.dp else 32.dp)
-            )
-        }
-        Spacer(modifier = GlanceModifier.height(1.dp))
-        Image(
-            provider = ImageProvider(numberBmp),
-            contentDescription = daysMain,
-            modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
-        )
-        Text(
-            text = daysSub,
-            style = TextStyle(
-                color = ColorProvider(subColor),
-                fontSize = ((if (isCompact) 8.5f else 9.5f) * fontScale).coerceIn(8f, 12.5f).sp,
-                textAlign = TextAlign.Center
-            ),
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun ExamSingleDetailsColumn(
-    context: Context,
-    selectedFont: AppFont,
-    item: UpcomingExamWidgetItem,
-    isCompact: Boolean,
-    showTime: Boolean,
-    showLocation: Boolean,
-    showSeat: Boolean,
-    usePersianDigits: Boolean,
-    fontScale: Float,
-    isDark: Boolean,
-    isSystemRtl: Boolean,
-    modifier: GlanceModifier = GlanceModifier
-) {
-    val courseColor = if (isDark) Color.White else Color(0xFF1E1B4B)
-    val dateColor = if (isDark) ExamTextGold else Color(0xFFB45309)
-    val metaColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155)
-    val seatColor = if (isDark) Color(0xFFDDD6FE) else Color(0xFF5B21B6)
-
-    val courseBmp = WidgetVisualRenderer.renderFontTextBitmap(
-        context = context,
-        text = item.courseName,
-        appFont = selectedFont,
-        textSizeSp = ((if (isCompact) 12.5f else 14.5f) * fontScale).coerceIn(11f, 19f),
-        colorArgb = courseColor.toArgb(),
-        isBold = true,
-        maxWidthDp = if (isCompact) 110 else 190
-    )
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Image(
-            provider = ImageProvider(courseBmp),
-            contentDescription = item.courseName,
-            modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
-        )
-        Spacer(modifier = GlanceModifier.height(if (isCompact) 2.dp else 4.dp))
-
-        val dateTimeText = if (showTime) {
-            "${item.jalaliNumericDateText} (${item.dayName}) • ${item.timeText}"
-        } else {
-            "${item.jalaliNumericDateText} (${item.dayName})"
-        }
-        ExamRightAlignedMetaRow(
-            iconRes = R.drawable.ic_widget_clock,
-            text = dateTimeText,
-            textColor = dateColor,
-            fontSizeSp = ((if (isCompact) 9.5f else 10.5f) * fontScale).coerceIn(8.5f, 14f),
-            isBold = true,
-            isSystemRtl = isSystemRtl
-        )
-
-        if (showLocation) {
-            Spacer(modifier = GlanceModifier.height(2.dp))
-            ExamRightAlignedMetaRow(
-                iconRes = R.drawable.ic_widget_location,
-                text = item.location.ifBlank { "مکان ثبت نشده" },
-                textColor = metaColor,
-                fontSizeSp = ((if (isCompact) 9f else 10f) * fontScale).coerceIn(8.5f, 13.5f),
-                isBold = false,
-                isSystemRtl = isSystemRtl
-            )
-        }
-
-        // Only display seat row when recorded AND toggle enabled AND not compact
-        if (!isCompact && showSeat && item.seatNumber.isNotBlank()) {
-            Spacer(modifier = GlanceModifier.height(2.dp))
-            ExamRightAlignedMetaRow(
-                iconRes = R.drawable.ic_widget_seat,
-                text = "صندلی: ${DigitFormatter.formatDigits(item.seatNumber, usePersianDigits)}",
-                textColor = seatColor,
-                fontSizeSp = (10f * fontScale).coerceIn(8.5f, 13.5f),
-                isBold = false,
-                isSystemRtl = isSystemRtl
-            )
-        }
-    }
-}
-
-@Composable
-private fun ExamRightAlignedMetaRow(
-    iconRes: Int,
-    text: String,
-    textColor: Color,
-    fontSizeSp: Float,
-    isBold: Boolean,
-    isSystemRtl: Boolean
-) {
-    Row(
-        modifier = GlanceModifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (isSystemRtl) {
-            Image(
-                provider = ImageProvider(iconRes),
-                contentDescription = null,
-                modifier = GlanceModifier.size(11.dp)
-            )
-            Spacer(modifier = GlanceModifier.width(4.dp))
-            Text(
-                text = text,
-                style = TextStyle(
-                    color = ColorProvider(textColor),
-                    fontSize = fontSizeSp.sp,
-                    fontWeight = if (isBold) FontWeight.Medium else FontWeight.Normal,
-                    textAlign = physicalRightTextAlign()
-                ),
-                maxLines = 1,
-                modifier = GlanceModifier.defaultWeight()
-            )
-        } else {
-            Text(
-                text = text,
-                style = TextStyle(
-                    color = ColorProvider(textColor),
-                    fontSize = fontSizeSp.sp,
-                    fontWeight = if (isBold) FontWeight.Medium else FontWeight.Normal,
-                    textAlign = physicalRightTextAlign()
-                ),
-                maxLines = 1,
-                modifier = GlanceModifier.defaultWeight()
-            )
-            Spacer(modifier = GlanceModifier.width(4.dp))
-            Image(
-                provider = ImageProvider(iconRes),
-                contentDescription = null,
-                modifier = GlanceModifier.size(11.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun MultiExamRowCard(
+private fun MultiExamAuroraRow(
     context: Context,
     selectedFont: AppFont,
     item: UpcomingExamWidgetItem,
@@ -927,16 +1097,36 @@ private fun MultiExamRowCard(
         isPrimary = isPrimary,
         isDark = isDark
     )
-    val pillRes = when (item.urgency) {
-        ExamUrgency.TODAY, ExamUrgency.TOMORROW -> R.drawable.widget_urgent_pill
-        ExamUrgency.SOON -> R.drawable.widget_gold_pill
-        ExamUrgency.NORMAL -> R.drawable.widget_emerald_pill
+    val ringBmp = WidgetVisualRenderer.renderExamRingGlowBitmap(item.daysRemaining, px = 140, isDark = isDark)
+    val daysNumText = when (item.daysRemaining) {
+        0L -> "۰"
+        else -> DigitFormatter.formatNumber(item.daysRemaining.toInt(), usePersianDigits)
     }
-    val pillTextColor = when (item.urgency) {
-        ExamUrgency.TODAY, ExamUrgency.TOMORROW -> Color.White
-        ExamUrgency.SOON -> Color(0xFF191200)
-        ExamUrgency.NORMAL -> Color(0xFF4ADE80)
+    val ringNumBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = daysNumText,
+        appFont = selectedFont,
+        textSizeSp = (13.5f * fontScale).coerceIn(11f, 17f),
+        colorArgb = (if (isDark) Color.White else Color(0xFF4A044E)).toArgb(),
+        isBold = true,
+        maxWidthDp = 36,
+        centered = true
+    )
+
+    val dotColor = when (item.urgency) {
+        ExamUrgency.TODAY, ExamUrgency.TOMORROW -> 0xFFF43F5E.toInt()
+        ExamUrgency.SOON -> 0xFFFBBF24.toInt()
+        ExamUrgency.NORMAL -> 0xFF4ADE80.toInt()
     }
+    val badgePillBmp = WidgetVisualRenderer.renderAuroraPillBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        borderColorArgb = dotColor,
+        dotColorArgb = dotColor,
+        dotOnRight = false,
+        widthPx = 190,
+        heightPx = 48
+    )
 
     val metaParts = buildList {
         add(item.jalaliNumericDateText)
@@ -948,124 +1138,170 @@ private fun MultiExamRowCard(
     }
     val metaLine = metaParts.joinToString(" • ")
 
+    val titleColor = if (isDark) Color.White else Color(0xFF1E1B4B)
+    val subColor = if (isDark) ExamTextWarm else Color(0xFF475569)
+    val titleBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = item.courseName,
+        appFont = selectedFont,
+        textSizeSp = (12f * fontScale).coerceIn(10f, 15.5f),
+        colorArgb = titleColor.toArgb(),
+        isBold = true,
+        maxWidthDp = 165
+    )
+
     Row(
         modifier = modifier
             .background(ImageProvider(tileBitmap))
             .padding(horizontal = 9.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val ringView: @Composable () -> Unit = {
+            Box(contentAlignment = Alignment.Center, modifier = GlanceModifier.size(38.dp)) {
+                Image(provider = ImageProvider(ringBmp), contentDescription = null, modifier = GlanceModifier.fillMaxSize())
+                Image(provider = ImageProvider(ringNumBmp), contentDescription = daysNumText, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+            }
+        }
+        val textCol: @Composable (GlanceModifier) -> Unit = { colMod ->
+            Column(
+                modifier = colMod,
+                horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl)
+            ) {
+                Image(provider = ImageProvider(titleBmp), contentDescription = item.courseName, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                Spacer(modifier = GlanceModifier.height(1.dp))
+                Text(
+                    text = metaLine,
+                    style = TextStyle(
+                        color = ColorProvider(subColor),
+                        fontSize = (9f * fontScale).coerceIn(8f, 12.5f).sp,
+                        textAlign = physicalRightTextAlign()
+                    ),
+                    maxLines = 1,
+                    modifier = GlanceModifier.fillMaxWidth()
+                )
+            }
+        }
+        val badgeView: @Composable () -> Unit = {
+            Box(
+                modifier = GlanceModifier
+                    .background(ImageProvider(badgePillBmp))
+                    .padding(start = 14.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = item.countdownBadge,
+                    style = TextStyle(
+                        color = ColorProvider(if (isDark) Color.White else Color(0xFF1E1B4B)),
+                        fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
+
         if (isSystemRtl) {
-            if (isPrimary) {
-                MiniCountdownHourglass(item.daysRemaining, isDark)
-                Spacer(modifier = GlanceModifier.width(7.dp))
-            }
-            Column(
-                modifier = GlanceModifier.defaultWeight(),
-                horizontalAlignment = physicalRightHorizontalAlignment(true)
-            ) {
-                MultiExamTextBlock(context, selectedFont, item.courseName, metaLine, isCompact, isDark, fontScale)
-            }
+            ringView()
+            Spacer(modifier = GlanceModifier.width(7.dp))
+            textCol(GlanceModifier.defaultWeight())
             Spacer(modifier = GlanceModifier.width(6.dp))
-            MultiExamBadgePill(item.countdownBadge, pillRes, pillTextColor, fontScale)
+            badgeView()
         } else {
-            MultiExamBadgePill(item.countdownBadge, pillRes, pillTextColor, fontScale)
+            badgeView()
             Spacer(modifier = GlanceModifier.width(6.dp))
-            Column(
-                modifier = GlanceModifier.defaultWeight(),
-                horizontalAlignment = physicalRightHorizontalAlignment(false)
-            ) {
-                MultiExamTextBlock(context, selectedFont, item.courseName, metaLine, isCompact, isDark, fontScale)
-            }
-            if (isPrimary) {
-                Spacer(modifier = GlanceModifier.width(7.dp))
-                MiniCountdownHourglass(item.daysRemaining, isDark)
-            }
+            textCol(GlanceModifier.defaultWeight())
+            Spacer(modifier = GlanceModifier.width(7.dp))
+            ringView()
         }
     }
 }
 
 @Composable
-private fun MiniCountdownHourglass(daysRemaining: Long, isDark: Boolean) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = GlanceModifier.size(36.dp)
-    ) {
-        Image(
-            provider = ImageProvider(
-                WidgetVisualRenderer.buildCountdownRingBitmap(daysRemaining, px = 116, isDark = isDark)
-            ),
-            contentDescription = null,
-            modifier = GlanceModifier.fillMaxSize()
-        )
-        Image(
-            provider = ImageProvider(R.drawable.img_widget_hourglass_3d),
-            contentDescription = null,
-            modifier = GlanceModifier.size(20.dp)
-        )
-    }
-}
-
-@Composable
-private fun MultiExamTextBlock(
+private fun EmptyExamAuroraState(
     context: Context,
-    selectedFont: AppFont,
-    courseName: String,
-    metaLine: String,
+    payload: ExamWidgetPayload,
     isCompact: Boolean,
     isDark: Boolean,
-    fontScale: Float
+    fontScale: Float,
+    isSystemRtl: Boolean,
+    appearance: WidgetAppearancePrefs,
+    configIntent: Intent
 ) {
-    val titleColor = if (isDark) Color.White else Color(0xFF1E1B4B)
-    val subColor = if (isDark) ExamTextMuted else Color(0xFF475569)
-    val titleBmp = WidgetVisualRenderer.renderFontTextBitmap(
+    val circleBtnBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(appearance.bgOpacityPercent, isDark)
+    val primaryColor = if (isDark) Color.White else Color(0xFF3B0764)
+    val subColor = if (isDark) ExamTextWarm else Color(0xFF6B21A8)
+    val title = if (payload.hasAnyProfile) "امتحان بعدی ثبت نشده" else "پروفایلی یافت نشد"
+    val bmp = WidgetVisualRenderer.renderFontTextBitmap(
         context = context,
-        text = courseName,
-        appFont = selectedFont,
-        textSizeSp = ((if (isCompact) 11.5f else 12.5f) * fontScale).coerceIn(10f, 16.5f),
-        colorArgb = titleColor.toArgb(),
+        text = title,
+        appFont = payload.selectedFont,
+        textSizeSp = (13f * fontScale).coerceIn(11f, 16f),
+        colorArgb = primaryColor.toArgb(),
         isBold = true,
-        maxWidthDp = 155
+        maxWidthDp = 175
     )
-    Image(
-        provider = ImageProvider(titleBmp),
-        contentDescription = courseName,
-        modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
-    )
-    Spacer(modifier = GlanceModifier.height(1.dp))
-    Text(
-        text = metaLine,
-        style = TextStyle(
-            color = ColorProvider(subColor),
-            fontSize = (9.5f * fontScale).coerceIn(8.5f, 13f).sp,
-            textAlign = physicalRightTextAlign()
-        ),
-        maxLines = 1,
-        modifier = GlanceModifier.fillMaxWidth()
-    )
-}
 
-@Composable
-private fun MultiExamBadgePill(
-    badgeText: String,
-    pillRes: Int,
-    pillTextColor: Color,
-    fontScale: Float
-) {
-    Box(
-        modifier = GlanceModifier
-            .background(ImageProvider(pillRes))
-            .padding(horizontal = 7.dp, vertical = 3.dp)
-    ) {
-        Text(
-            text = badgeText,
-            style = TextStyle(
-                color = ColorProvider(pillTextColor),
-                fontSize = (10f * fontScale).coerceIn(8.5f, 13.5f).sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            ),
-            maxLines = 1
-        )
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .size(24.dp)
+                    .background(ImageProvider(circleBtnBg))
+                    .clickable(actionStartIntentActivity(configIntent)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(provider = ImageProvider(R.drawable.ic_widget_settings), contentDescription = "تنظیمات ویجت", modifier = GlanceModifier.size(12.dp))
+            }
+            Spacer(modifier = GlanceModifier.width(4.dp))
+            Box(
+                modifier = GlanceModifier
+                    .size(24.dp)
+                    .background(ImageProvider(circleBtnBg))
+                    .clickable(actionRunCallback<RefreshExamWidgetAction>()),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(provider = ImageProvider(R.drawable.ic_widget_refresh), contentDescription = "به‌روزرسانی", modifier = GlanceModifier.size(12.dp))
+            }
+            Spacer(modifier = GlanceModifier.defaultWeight())
+        }
+
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val textBlock: @Composable (GlanceModifier) -> Unit = { mod ->
+                Column(modifier = mod, horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl)) {
+                    Image(provider = ImageProvider(bmp), contentDescription = title, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                    Spacer(modifier = GlanceModifier.height(3.dp))
+                    Text(
+                        text = "برای ثبت تاریخ امتحان وارد ترمینو شوید",
+                        style = TextStyle(
+                            color = ColorProvider(subColor),
+                            fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                            textAlign = physicalRightTextAlign()
+                        ),
+                        maxLines = 2
+                    )
+                }
+            }
+            if (isSystemRtl) {
+                textBlock(GlanceModifier.defaultWeight())
+                if (!isCompact) {
+                    Spacer(modifier = GlanceModifier.width(8.dp))
+                    Image(provider = ImageProvider(R.drawable.img_widget_exam_hero_3d), contentDescription = null, modifier = GlanceModifier.size(64.dp))
+                }
+            } else {
+                if (!isCompact) {
+                    Image(provider = ImageProvider(R.drawable.img_widget_exam_hero_3d), contentDescription = null, modifier = GlanceModifier.size(64.dp))
+                    Spacer(modifier = GlanceModifier.width(8.dp))
+                }
+                textBlock(GlanceModifier.defaultWeight())
+            }
+        }
     }
 }
 

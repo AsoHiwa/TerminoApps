@@ -90,8 +90,39 @@ class TerminoWidgetsResponsiveTest {
             colorArgb = android.graphics.Color.WHITE,
             isBold = true
         )
+        val balooBmp = WidgetVisualRenderer.renderFontTextBitmap(
+            context = context,
+            text = "ریاضی پیشرفته",
+            appFont = AppFont.BALOO,
+            textSizeSp = 14f,
+            colorArgb = android.graphics.Color.WHITE,
+            isBold = true
+        )
+        val lalezarBmp = WidgetVisualRenderer.renderFontTextBitmap(
+            context = context,
+            text = "کلاس‌های پیش‌رو",
+            appFont = AppFont.LALEZAR,
+            textSizeSp = 15f,
+            colorArgb = android.graphics.Color.WHITE,
+            isBold = false
+        )
         assertTrue(fontBmp.width > 8 && fontBmp.height > 4)
+        assertTrue(balooBmp.width > 8 && lalezarBmp.width > 8)
         assertEquals(context.resources.displayMetrics.densityDpi, fontBmp.density)
+
+        val examGlowRing = WidgetVisualRenderer.renderExamRingGlowBitmap(daysRemaining = 5L, px = 180, isDark = true)
+        val pillBmp = WidgetVisualRenderer.renderAuroraPillBitmap(opacityPercent = 88, isDark = true, dotColorArgb = 0xFF22C55E.toInt())
+        val circleBtnBmp = WidgetVisualRenderer.renderCircleGlassButtonBitmap(opacityPercent = 88, isDark = true)
+        val timelineBmp = WidgetVisualRenderer.renderClassTimelineNodeBitmap(0xFF22D3EE.toInt(), isFirst = true, isLast = false)
+        val activeRowBmp = WidgetVisualRenderer.renderClassActiveRowBitmap(opacityPercent = 88, isDark = true)
+        val termGlowCard = WidgetVisualRenderer.renderTermGpaGlowCardBitmap(opacityPercent = 88, isDark = true)
+        val miniBarBmp = WidgetVisualRenderer.renderMiniBarChartBitmap(isDark = true)
+        val checkBmp = WidgetVisualRenderer.renderCheckCircleBadgeBitmap()
+        val thickBarBmp = WidgetVisualRenderer.renderThickGradientProgressBarBitmap(fraction = 0.75f, isDark = true)
+
+        assertTrue(examGlowRing.width == 180 && pillBmp.width > 0 && circleBtnBmp.width > 0)
+        assertTrue(timelineBmp.height > 0 && activeRowBmp.width > 0 && termGlowCard.width > 0)
+        assertTrue(miniBarBmp.width > 0 && checkBmp.width > 0 && thickBarBmp.width > 0)
     }
 
     @Test

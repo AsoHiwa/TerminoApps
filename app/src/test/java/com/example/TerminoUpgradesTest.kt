@@ -354,7 +354,7 @@ class TerminoUpgradesTest {
             datedExams = listOf(examItem1, examItem2),
             undatedExams = emptyList(),
             usePersianDigits = true,
-            selectedFont = AppFont.SAHEL
+            selectedFont = AppFont.BALOO
         )
         assertTrue(examPng.size > 1000)
         assertEquals(0x89.toByte(), examPng[0])

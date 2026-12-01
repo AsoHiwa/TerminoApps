@@ -89,6 +89,8 @@ import com.example.ui.components.CourseEditorDialog
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.GradeEntryDialog
 import com.example.ui.components.StatusBadge
+import com.example.ui.components.TerminoAddActionButton
+import com.example.ui.components.TerminoAddFab
 import com.example.ui.theme.gpaTierColor
 import com.example.ui.viewmodel.MainUiState
 import kotlinx.coroutines.launch
@@ -202,12 +204,11 @@ fun CurriculumScreen(
 
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(
+            TerminoAddFab(
                 onClick = { showAddCourseDialog = true },
+                contentDescription = "افزودن درس",
                 modifier = Modifier.testTag("add_course_fab")
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "افزودن درس")
-            }
+            )
         }
     ) { innerPadding ->
         Column(
@@ -310,15 +311,12 @@ fun CurriculumScreen(
                         modifier = Modifier.weight(1f)
                     )
                     Box {
-                        OutlinedButton(
+                        TerminoAddActionButton(
+                            label = "ترم",
                             onClick = { showTermMenu = true },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             modifier = Modifier.testTag("curriculum_term_manage_button")
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(2.dp))
-                            Text("ترم", style = MaterialTheme.typography.labelMedium)
-                        }
+                        )
                         DropdownMenu(expanded = showTermMenu, onDismissRequest = { showTermMenu = false }) {
                             val hasTerm5 = sortedTerms.any { it.termNumber == 5 }
                             val hasTerm6 = sortedTerms.any { it.termNumber == 6 }

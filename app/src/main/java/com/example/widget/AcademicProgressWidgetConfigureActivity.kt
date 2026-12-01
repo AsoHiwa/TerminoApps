@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -21,11 +22,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -52,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,6 +65,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import com.example.R
 import com.example.data.local.preferences.SettingsDataStore
 import com.example.domain.model.AppFont
 import com.example.domain.model.ThemeMode
@@ -85,6 +91,7 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
 
         setContent {
             var selectedFont by remember { mutableStateOf(AppFont.VAZIRMATN) }
+            var appThemeMode by remember { mutableStateOf(ThemeMode.DARK) }
             var showTermGpa by remember { mutableStateOf(true) }
             var showCumulativeGpa by remember { mutableStateOf(true) }
             var showPercent by remember { mutableStateOf(true) }
@@ -98,7 +105,9 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
 
             LaunchedEffect(appWidgetId) {
                 runCatching {
-                    selectedFont = SettingsDataStore(applicationContext).settingsFlow.first().selectedFont
+                    val settings = SettingsDataStore(applicationContext).settingsFlow.first()
+                    selectedFont = settings.selectedFont
+                    appThemeMode = settings.themeMode
                 }
                 if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                     runCatching {
@@ -123,7 +132,7 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
             }
 
             ChartTahsiliTheme(
-                themeMode = ThemeMode.DARK,
+                themeMode = appThemeMode,
                 selectedFont = selectedFont
             ) {
                 AcademicProgressWidgetConfigureScreen(
@@ -370,21 +379,21 @@ fun AcademicProgressWidgetConfigureScreen(
 
             val previewBg = if (previewDark) {
                 listOf(
-                    Color(0xFF311B6B).copy(alpha = alphaFactor),
-                    Color(0xFF11356B).copy(alpha = alphaFactor),
-                    Color(0xFF0B4F6C).copy(alpha = alphaFactor)
+                    Color(0xFF280D57).copy(alpha = alphaFactor),
+                    Color(0xFF141E5A).copy(alpha = alphaFactor),
+                    Color(0xFF0A4372).copy(alpha = alphaFactor)
                 )
             } else {
                 listOf(
-                    Color(0xFFF3F0FF).copy(alpha = (0.74f + 0.26f * alphaFactor).coerceAtMost(1f)),
-                    Color(0xFFE0F2FE).copy(alpha = (0.74f + 0.26f * alphaFactor).coerceAtMost(1f)),
-                    Color(0xFFCCFBF1).copy(alpha = (0.74f + 0.26f * alphaFactor).coerceAtMost(1f))
+                    Color(0xFFF5F3FF).copy(alpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f)),
+                    Color(0xFFE0F2FE).copy(alpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f)),
+                    Color(0xFFCCFBF1).copy(alpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f))
                 )
             }
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.dp, if (previewDark) Color(0x885EEAD4) else Color(0x880D9488)),
-                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(1.2.dp, if (previewDark) Color(0xAA22D3EE) else Color(0x880D9488)),
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -394,73 +403,160 @@ fun AcademicProgressWidgetConfigureScreen(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "پیش‌نمایش زنده ویجت",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (previewDark) Color(0xFFA7F3D0) else Color(0xFF1E1B4B),
-                        fontWeight = FontWeight.Bold
-                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (showTermGpa) {
-                            Surface(
-                                color = if (previewDark) Color(0x4413224A) else Color.White.copy(alpha = 0.85f),
-                                border = BorderStroke(1.dp, if (previewDark) Color(0x775EEAD4) else Color(0x660D9488)),
-                                shape = RoundedCornerShape(16.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                        Text(
+                            text = "پیش‌نمایش زنده ویجت",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (previewDark) Color.White else Color(0xFF1E1B4B),
+                            fontWeight = FontWeight.Bold
+                        )
+                        Image(
+                            painter = painterResource(R.drawable.img_widget_grad_cap_3d),
+                            contentDescription = null,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                    if (showTermGpa || showCumulativeGpa) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (showTermGpa) {
+                                Surface(
+                                    color = if (previewDark) Color(0xAA0A2A4A) else Color.White.copy(alpha = 0.88f),
+                                    border = BorderStroke(2.dp, Color(0xCC2DD4BF)),
+                                    shape = RoundedCornerShape(26.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(
-                                        text = "۱۸٫۴۰",
-                                        fontSize = (16f * fontScale).sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (previewDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)
-                                    )
-                                    Text(
-                                        text = "+۰٫۲۵ از ترم قبل",
-                                        fontSize = (9.5f * fontScale).sp,
-                                        color = if (previewDark) Color(0xFF4ADE80) else Color(0xFF15803D)
-                                    )
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = "معدل ترم جاری",
+                                            fontSize = (10f * fontScale).sp,
+                                            color = if (previewDark) Color(0xFFCBD5E1) else Color(0xFF334155)
+                                        )
+                                        Text(
+                                            text = "۱۸٫۷۵",
+                                            fontSize = (19f * fontScale).sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (previewDark) Color.White else Color(0xFF064E3B)
+                                        )
+                                        Text(
+                                            text = "↑ +۰٫۲۵",
+                                            fontSize = (10f * fontScale).sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (previewDark) Color(0xFF4ADE80) else Color(0xFF15803D)
+                                        )
+                                    }
+                                }
+                            }
+                            if (showCumulativeGpa) {
+                                Surface(
+                                    color = if (previewDark) Color(0x6613224A) else Color.White.copy(alpha = 0.88f),
+                                    border = BorderStroke(1.dp, if (previewDark) Color(0x55818CF8) else Color(0x446366F1)),
+                                    shape = RoundedCornerShape(18.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "معدل کل",
+                                            fontSize = (10f * fontScale).sp,
+                                            color = if (previewDark) Color(0xFFC7D2FE) else Color(0xFF4338CA)
+                                        )
+                                        Text(
+                                            text = "۱۷٫۸۹",
+                                            fontSize = (19f * fontScale).sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (previewDark) Color.White else Color(0xFF1E1B4B)
+                                        )
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                            verticalAlignment = Alignment.Bottom
+                                        ) {
+                                            Box(Modifier.width(4.dp).height(7.dp).clip(CircleShape).background(Color(0xFF60A5FA)))
+                                            Box(Modifier.width(4.dp).height(11.dp).clip(CircleShape).background(Color(0xFF8B5CF6)))
+                                            Box(Modifier.width(4.dp).height(15.dp).clip(CircleShape).background(Color(0xFF22D3EE)))
+                                        }
+                                    }
                                 }
                             }
                         }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                    }
+                    if (showPercent || showCredits) {
+                        Surface(
+                            color = if (previewDark) Color(0x6613224A) else Color.White.copy(alpha = 0.88f),
+                            border = BorderStroke(1.dp, if (previewDark) Color(0x55818CF8) else Color(0x446366F1)),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            if (showCumulativeGpa) {
-                                Text(
-                                    text = "معدل کل: ۱۷٫۸۵",
-                                    fontSize = (14f * fontScale).sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (previewDark) Color.White else Color(0xFF1E1B4B)
-                                )
-                            }
-                            if (showPercent || showCredits) {
-                                Text(
-                                    text = buildList {
-                                        if (showPercent) add("۶۸٪ پیشرفت")
-                                        if (showCredits) add("۴۸ از ۷۱ واحد")
-                                    }.joinToString(" • "),
-                                    fontSize = (10.5f * fontScale).sp,
-                                    color = if (previewDark) Color(0xFF99F6E4) else Color(0xFF0F766E)
-                                )
-                            }
-                            if (showPercent) {
-                                LinearProgressIndicator(
-                                    progress = { 0.68f },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(4.dp)),
-                                    color = if (previewDark) Color(0xFF2DD4BF) else Color(0xFF0D9488),
-                                    trackColor = if (previewDark) Color(0x33FFFFFF) else Color(0x220F172A)
-                                )
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "پیشرفت واحدها",
+                                        fontSize = (10f * fontScale).sp,
+                                        color = if (previewDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+                                    )
+                                    if (showCredits) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = "۴۸ از ۷۱ واحد",
+                                                fontSize = (10f * fontScale).sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (previewDark) Color.White else Color(0xFF0F172A)
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                tint = Color(0xFF10B981),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                if (showPercent) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "۶۸٪",
+                                            fontSize = (15f * fontScale).sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (previewDark) Color.White else Color(0xFF0F172A)
+                                        )
+                                        LinearProgressIndicator(
+                                            progress = { 0.68f },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(8.dp)
+                                                .clip(CircleShape),
+                                            color = Color(0xFF22D3EE),
+                                            trackColor = if (previewDark) Color(0x44080D2B) else Color(0x220F172A)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

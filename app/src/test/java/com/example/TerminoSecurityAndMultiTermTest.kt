@@ -268,7 +268,7 @@ class TerminoSecurityAndMultiTermTest {
             val settings = SettingsDataStore(context)
             settings.setAppLockPin("7531")
             settings.setThemeMode(ThemeMode.LIGHT)
-            settings.setSelectedFont(AppFont.SAHEL)
+            settings.setSelectedFont(AppFont.BALOO)
 
             val pid = dao.insertProfile(
                 StudentProfileEntity(
@@ -355,6 +355,11 @@ class TerminoSecurityAndMultiTermTest {
             val restoredCourses = dao.getCourses(restoredProfiles.first().id)
             assertEquals(1, restoredCourses.size)
             assertEquals(5, restoredCourses.first().actualTerm)
+
+            // Verify legacy "SAHEL" font name restores gracefully to VAZIRMATN
+            val legacyFontJson = savedJson.replace("\"BALOO\"", "\"SAHEL\"")
+            assertTrue(manager.restoreJsonBackup(legacyFontJson).isSuccess)
+            assertEquals(AppFont.VAZIRMATN, settings.settingsFlow.first().selectedFont)
         } finally {
             db.close()
         }

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +69,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -78,6 +80,10 @@ import com.example.domain.model.Course
 import com.example.domain.model.WeekParity
 import com.example.ui.components.ConfirmDeleteDialog
 import com.example.ui.components.EmptyStateCard
+import com.example.ui.components.TerminoAddFab
+import com.example.ui.components.TerminoDeleteButton
+import com.example.ui.components.TerminoEditButton
+import com.example.ui.components.TerminoSwitch
 import com.example.ui.viewmodel.MainUiState
 import java.time.LocalDate
 
@@ -133,12 +139,11 @@ fun ScheduleScreen(
 
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(
+            TerminoAddFab(
                 onClick = { showAddDialog = true },
+                contentDescription = "افزودن جلسه کلاسی",
                 modifier = Modifier.testTag("add_schedule_fab")
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "افزودن جلسه کلاسی")
-            }
+            )
         }
     ) { innerPadding ->
         LazyColumn(
@@ -408,16 +413,19 @@ fun ScheduleScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("برنامه‌های روز جمعه", style = MaterialTheme.typography.labelLarge)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { includeFridayInWeek = !includeFridayInWeek },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "نمایش روز جمعه در نمای کل هفته",
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
-                        Switch(
+                        TerminoSwitch(
                             checked = includeFridayInWeek,
                             onCheckedChange = { includeFridayInWeek = it },
                             modifier = Modifier.testTag("filter_include_friday_switch")
@@ -567,13 +575,9 @@ private fun ScheduleCard(
                 }
             }
 
-            Row {
-                IconButton(onClick = onEdit) {
-                    Icon(Icons.Rounded.Edit, contentDescription = "ویرایش کلاس")
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "حذف کلاس", tint = MaterialTheme.colorScheme.error)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TerminoEditButton(onClick = onEdit, contentDescription = "ویرایش کلاس")
+                TerminoDeleteButton(onClick = onDelete, contentDescription = "حذف کلاس")
             }
         }
     }

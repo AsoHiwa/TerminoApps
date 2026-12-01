@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -68,6 +70,10 @@ import com.example.domain.model.ExamInfo
 import com.example.ui.components.ConfirmDeleteDialog
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.JalaliDatePickerDialog
+import com.example.ui.components.TerminoAddFab
+import com.example.ui.components.TerminoDeleteButton
+import com.example.ui.components.TerminoEditButton
+import com.example.ui.components.TerminoSwitch
 import com.example.ui.theme.StatusPassedColor
 import com.example.ui.viewmodel.MainUiState
 
@@ -91,12 +97,11 @@ fun ExamsScreen(
 
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(
+            TerminoAddFab(
                 onClick = { showAddDialog = true },
+                contentDescription = "افزودن امتحان",
                 modifier = Modifier.testTag("add_exam_fab")
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "افزودن امتحان")
-            }
+            )
         }
     ) { innerPadding ->
         LazyColumn(
@@ -334,12 +339,8 @@ private fun ExamCard(
                             )
                         }
                     }
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "ویرایش امتحان")
-                    }
-                    IconButton(onClick = onDelete) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "حذف امتحان", tint = MaterialTheme.colorScheme.error)
-                    }
+                    TerminoEditButton(onClick = onEdit, contentDescription = "ویرایش امتحان")
+                    TerminoDeleteButton(onClick = onDelete, contentDescription = "حذف امتحان")
                 }
             }
 
@@ -442,12 +443,15 @@ private fun ExamEditorDialog(
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { hasDate = !hasDate },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("تاریخ امتحان مشخص است", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = hasDate, onCheckedChange = { hasDate = it })
+                    TerminoSwitch(checked = hasDate, onCheckedChange = { hasDate = it })
                 }
 
                 if (hasDate) {

@@ -82,7 +82,13 @@ import com.example.domain.planner.SmartCourseOffering
 import com.example.domain.planner.SmartCoursePlanner
 import com.example.domain.planner.SmartPlanResult
 import com.example.domain.planner.SmartSchedulePlan
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import com.example.ui.components.TerminoDeleteButton
+import com.example.ui.components.TerminoEditButton
+import com.example.ui.components.TerminoSwitch
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalTerminoExtendedPalette
 import com.example.ui.theme.StatusPassedColor
 import com.example.ui.viewmodel.MainUiState
 import com.example.ui.viewmodel.SmartPlannerUiState
@@ -154,11 +160,8 @@ fun SmartCourseSelectionScreen(
         uiState.courses.filter { it.status != CourseStatus.PASSED }.sumOf { it.credits }
     }
 
-    val heroGradient = if (isDark) {
-        listOf(Color(0xFF141923), Color(0xFF1F242E), Color(0xFF28200D))
-    } else {
-        listOf(Color(0xFF0A4D5C), Color(0xFF0E6C7F), Color(0xFF188296))
-    }
+    val extendedPalette = LocalTerminoExtendedPalette.current
+    val heroGradient = extendedPalette.heroGradientColors
 
     LazyColumn(
         modifier = Modifier
@@ -340,15 +343,18 @@ fun SmartCourseSelectionScreen(
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onEnforcePrerequisitesChange(!plannerState.enforcePrerequisites) },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text("اعمال پیش‌نیازهای دروس", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             Text("حذف دروسی که پیش‌نیاز آن‌ها پاس نشده است", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(
+                        TerminoSwitch(
                             checked = plannerState.enforcePrerequisites,
                             onCheckedChange = onEnforcePrerequisitesChange,
                             modifier = Modifier.testTag("smart_prereq_switch")
@@ -666,12 +672,8 @@ private fun CandidateOfferingCard(
                     tint = if (offering.isRequiredInPlan) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onEdit) {
-                Icon(Icons.Rounded.Edit, contentDescription = "ویرایش ارائه")
-            }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Rounded.Delete, contentDescription = "حذف ارائه")
-            }
+            TerminoEditButton(onClick = onEdit, contentDescription = "ویرایش ارائه")
+            TerminoDeleteButton(onClick = onDelete, contentDescription = "حذف ارائه")
         }
     }
 }

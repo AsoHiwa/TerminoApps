@@ -270,7 +270,11 @@ class BackupExportManager @Inject constructor(
             runCatching { ThemeMode.valueOf(snap.themeMode) }.getOrNull()?.let {
                 settingsDataStore.setThemeMode(it)
             }
-            runCatching { AppFont.valueOf(snap.selectedFont) }.getOrNull()?.let {
+            val restoredFont = when (snap.selectedFont) {
+                "SAHEL", "SHABNAM" -> AppFont.VAZIRMATN
+                else -> runCatching { AppFont.valueOf(snap.selectedFont) }.getOrNull()
+            }
+            restoredFont?.let {
                 settingsDataStore.setSelectedFont(it)
             }
             settingsDataStore.setUsePersianDigits(snap.usePersianDigits)
@@ -484,15 +488,19 @@ class BackupExportManager @Inject constructor(
         val (regFontRes, boldFontRes) = when (selectedFont) {
             AppFont.VAZIRMATN -> R.font.vazirmatn_regular to R.font.vazirmatn_bold
             AppFont.IBM_PLEX -> R.font.ibm_plex_sans_arabic_regular to R.font.ibm_plex_sans_arabic_bold
-            AppFont.SAHEL -> R.font.sahel_regular to R.font.sahel_bold
-            AppFont.SHABNAM -> R.font.shabnam_regular to R.font.shabnam_bold
+            AppFont.BALOO -> R.font.baloo_bhaijaan_2 to R.font.baloo_bhaijaan_2
+            AppFont.LALEZAR -> R.font.lalezar_regular to R.font.lalezar_regular
         }
         val regularTypeface = runCatching {
             ResourcesCompat.getFont(context, regFontRes)
         }.getOrNull() ?: Typeface.DEFAULT
-        val boldTypeface = runCatching {
-            ResourcesCompat.getFont(context, boldFontRes)
-        }.getOrNull() ?: Typeface.create(regularTypeface, Typeface.BOLD)
+        val boldTypeface = if (boldFontRes == regFontRes) {
+            Typeface.create(regularTypeface, Typeface.BOLD)
+        } else {
+            runCatching {
+                ResourcesCompat.getFont(context, boldFontRes)
+            }.getOrNull() ?: Typeface.create(regularTypeface, Typeface.BOLD)
+        }
 
         val pdf = PdfDocument()
         val pageWidth = 595 // A4 points at 72 DPI

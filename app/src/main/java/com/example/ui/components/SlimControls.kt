@@ -1,36 +1,298 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+
+/**
+ * Slim, modern custom toggle switch for Termino.
+ * Renders a refined 46x24dp capsule track with animated 18dp thumb while keeping
+ * standard >= 48dp accessible interactive touch bounds via minimumInteractiveComponentSize().
+ */
+@Composable
+fun TerminoSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentDescriptionText: String? = null
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    val trackWidth = 46.dp
+    val trackHeight = 24.dp
+    val thumbSize = 18.dp
+    val innerPad = 3.dp
+    val maxOffset = trackWidth - thumbSize - (innerPad * 2)
+
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) maxOffset else 0.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.8f),
+        label = "termino_switch_offset"
+    )
+    val trackBorderColor by animateColorAsState(
+        targetValue = when {
+            !enabled -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            checked -> primary
+            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.72f)
+        },
+        animationSpec = tween(180),
+        label = "termino_switch_border"
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = when {
+            !enabled && checked -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
+            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            checked -> MaterialTheme.colorScheme.onPrimary
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(180),
+        label = "termino_switch_thumb"
+    )
+
+    val trackBrush = if (checked) {
+        Brush.horizontalGradient(
+            listOf(
+                primary.copy(alpha = if (enabled) 0.96f else 0.4f),
+                secondary.copy(alpha = if (enabled) 0.88f else 0.35f)
+            )
+        )
+    } else {
+        val bg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.85f else 0.45f)
+        Brush.horizontalGradient(listOf(bg, bg))
+    }
+
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .then(
+                if (contentDescriptionText != null) {
+                    Modifier.semantics { contentDescription = contentDescriptionText }
+                } else {
+                    Modifier
+                }
+            )
+            .clip(CircleShape)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                interactionSource = interactionSource,
+                indication = ripple(bounded = false, radius = 22.dp),
+                onValueChange = onCheckedChange
+            )
+            .alpha(if (enabled) 1f else 0.6f),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = trackWidth, height = trackHeight)
+                .clip(CircleShape)
+                .background(trackBrush)
+                .border(1.dp, trackBorderColor, CircleShape)
+                .padding(innerPad),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .size(thumbSize)
+                    .shadow(elevation = if (checked) 3.dp else 1.dp, shape = CircleShape, clip = false)
+                    .background(thumbColor, CircleShape)
+            )
+        }
+    }
+}
+
+/**
+ * Cohesive theme-synchronized Floating Action Button for Add actions.
+ */
+@Composable
+fun TerminoAddFab(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Rounded.Add
+) {
+    FloatingActionButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 5.dp, pressedElevation = 2.dp),
+        modifier = modifier.border(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f),
+            shape = RoundedCornerShape(18.dp)
+        )
+    ) {
+        Icon(icon, contentDescription = contentDescription)
+    }
+}
+
+/**
+ * Cohesive pill Add button synchronized with the active Termino theme.
+ */
+@Composable
+fun TerminoAddActionButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Rounded.Add,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
+) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
+        contentColor = MaterialTheme.colorScheme.primary,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.defaultMinSize(minHeight = 40.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(contentPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+/**
+ * Unified, subtle circular-square Edit icon button with >= 48dp accessible hit target.
+ */
+@Composable
+fun TerminoEditButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.11f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.size(34.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = contentDescription,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Unified, soft muted Crimson Delete icon button with >= 48dp accessible hit target.
+ */
+@Composable
+fun TerminoDeleteButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier
+) {
+    val deleteTint = MaterialTheme.colorScheme.error
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            color = deleteTint.copy(alpha = 0.11f),
+            border = BorderStroke(1.dp, deleteTint.copy(alpha = 0.30f)),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.size(34.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = contentDescription,
+                    tint = deleteTint,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
 
 /**
  * Minimal, low-profile Material 3 slider used across Termino settings and widget configuration screens.
@@ -183,7 +445,7 @@ fun CompactToggleRow(
                 )
             }
         }
-        Switch(
+        TerminoSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier

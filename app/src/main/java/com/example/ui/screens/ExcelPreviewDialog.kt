@@ -61,6 +61,10 @@ import com.example.domain.excel.ExcelImportParser
 import com.example.domain.excel.ParsedExcelCourseRow
 import com.example.domain.model.CourseStatus
 import com.example.domain.model.CourseType
+import com.example.ui.components.TerminoAddActionButton
+import com.example.ui.components.TerminoDeleteButton
+import com.example.ui.components.TerminoEditButton
+import com.example.ui.components.TerminoSwitch
 import com.example.ui.viewmodel.ExcelImportUiState
 
 @Composable
@@ -122,14 +126,11 @@ fun ExcelImportPreviewDialog(
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    OutlinedButton(
+                    TerminoAddActionButton(
+                        label = "افزودن ردیف",
                         onClick = { addingNewRow = true },
                         modifier = Modifier.testTag("preview_add_row_button")
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("افزودن ردیف")
-                    }
+                    )
                 }
 
                 // Detected summary box
@@ -192,7 +193,7 @@ fun ExcelImportPreviewDialog(
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.weight(1f)
                             )
-                            Switch(
+                            TerminoSwitch(
                                 checked = previewState.updateExistingDuplicates,
                                 onCheckedChange = onToggleUpdateDuplicates
                             )
@@ -370,20 +371,14 @@ private fun PreviewCourseRowCard(
                 }
             }
 
-            IconButton(onClick = onEdit) {
-                Icon(
-                    imageVector = Icons.Rounded.Edit,
-                    contentDescription = "ویرایش ردیف اکسل",
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Rounded.Delete,
-                    contentDescription = "حذف ردیف اکسل",
-                    tint = MaterialTheme.colorScheme.error
-                )
-            }
+            TerminoEditButton(
+                onClick = onEdit,
+                contentDescription = "ویرایش ردیف اکسل"
+            )
+            TerminoDeleteButton(
+                onClick = onDelete,
+                contentDescription = "حذف ردیف اکسل"
+            )
         }
     }
 }

@@ -87,3 +87,54 @@ val GpaExcellentColor = Color(0xFF22C55E) // 17..20
 val GpaGoodColor = Color(0xFF14B8A6)      // 15..<17
 val GpaWeakColor = Color(0xFFE59A1A)      // 12..<15
 val GpaDangerColor = Color(0xFFE06262)    // <12
+
+// Ocean Theme Palette (اقیانوسی — Deep Abyssal Navy + Cyan Glow + Sapphire Glass)
+val OceanBackground = Color(0xFF06101E)
+val OceanSurface = Color(0xFF0C1A2E)
+val OceanSurfaceElevated = Color(0xFF132642)
+val OceanOutline = Color(0xFF234168)
+val OceanOutlineVariant = Color(0xFF193050)
+
+val OceanCyanPrimary = Color(0xFF38BDF8)
+val OnOceanCyanPrimary = Color(0xFF031B29)
+val OceanCyanContainer = Color(0xFF0E3454)
+val OnOceanCyanContainer = Color(0xFFCFF0FF)
+
+val OceanTealSecondary = Color(0xFF2DD4BF)
+val OnOceanTealSecondary = Color(0xFF03211E)
+val OceanTealContainer = Color(0xFF0E3739)
+val OnOceanTealContainer = Color(0xFFBDF8EE)
+
+val OceanIndigoTertiary = Color(0xFF818CF8)
+val OnOceanIndigoTertiary = Color(0xFF0B1038)
+val OceanIndigoContainer = Color(0xFF1D2457)
+val OnOceanIndigoContainer = Color(0xFFE0E4FF)
+
+val OceanTextPrimary = Color(0xFFF0F6FF)
+val OceanTextSecondary = Color(0xFF9EB6D4)
+
+// Emerald Theme Palette (زمردی — Deep Forest Obsidian + Mint Emerald + Jade Glass)
+val EmeraldBackground = Color(0xFF05120E)
+val EmeraldSurface = Color(0xFF0B1E18)
+val EmeraldSurfaceElevated = Color(0xFF122C23)
+val EmeraldOutline = Color(0xFF224B3D)
+val EmeraldOutlineVariant = Color(0xFF17362C)
+
+val EmeraldMintPrimary = Color(0xFF34D399)
+val OnEmeraldMintPrimary = Color(0xFF032116)
+val EmeraldMintContainer = Color(0xFF0D3B2C)
+val OnEmeraldMintContainer = Color(0xFFC7FCE8)
+
+val EmeraldJadeSecondary = Color(0xFF2DD4BF)
+val OnEmeraldJadeSecondary = Color(0xFF03211E)
+val EmeraldJadeContainer = Color(0xFF0D3735)
+val OnEmeraldJadeContainer = Color(0xFFC2FAF3)
+
+val EmeraldAmberTertiary = Color(0xFFFBBF24)
+val OnEmeraldAmberTertiary = Color(0xFF261900)
+val EmeraldAmberContainer = Color(0xFF3D2C06)
+val OnEmeraldAmberContainer = Color(0xFFFFE7A3)
+
+val EmeraldTextPrimary = Color(0xFFECF9F3)
+val EmeraldTextSecondary = Color(0xFF97C0B0)
+

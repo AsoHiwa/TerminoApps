@@ -7,7 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -62,7 +65,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -70,6 +75,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import com.example.R
 import com.example.data.local.preferences.SettingsDataStore
 import com.example.domain.calendar.DigitFormatter
 import com.example.domain.model.AppFont
@@ -99,6 +105,7 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
 
         setContent {
             var selectedFont by remember { mutableStateOf(AppFont.VAZIRMATN) }
+            var appThemeMode by remember { mutableStateOf(ThemeMode.DARK) }
             var selectedCount by remember { mutableIntStateOf(ExamCountdownWidget.DEFAULT_DISPLAY_COUNT) }
             var fontSizeLevel by remember { mutableStateOf(WidgetFontSizeLevel.MEDIUM) }
             var fontScale by remember { mutableFloatStateOf(WidgetFontSizeLevel.MEDIUM.scale) }
@@ -113,7 +120,9 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
 
             LaunchedEffect(appWidgetId) {
                 runCatching {
-                    selectedFont = SettingsDataStore(applicationContext).settingsFlow.first().selectedFont
+                    val settings = SettingsDataStore(applicationContext).settingsFlow.first()
+                    selectedFont = settings.selectedFont
+                    appThemeMode = settings.themeMode
                 }
                 if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                     runCatching {
@@ -140,7 +149,7 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
             }
 
             ChartTahsiliTheme(
-                themeMode = ThemeMode.DARK,
+                themeMode = appThemeMode,
                 selectedFont = selectedFont
             ) {
                 ExamWidgetConfigureScreen(
@@ -413,24 +422,24 @@ fun ExamWidgetConfigureScreen(
                 }
             }
 
-            // Live Preview
+            // Live Preview matching Reference Image 2
             val previewColors = if (previewDark) {
                 listOf(
-                    Color(0xFFE85D1A).copy(alpha = alphaFactor),
-                    Color(0xFFA2246F).copy(alpha = alphaFactor),
-                    Color(0xFF1F0B3F).copy(alpha = alphaFactor)
+                    Color(0xFF1A0736).copy(alpha = alphaFactor),
+                    Color(0xFF4B1248).copy(alpha = alphaFactor),
+                    Color(0xFF9C2955).copy(alpha = alphaFactor)
                 )
             } else {
                 listOf(
-                    Color(0xFFFFF5EB).copy(alpha = (0.72f + 0.28f * alphaFactor).coerceAtMost(1f)),
-                    Color(0xFFFDEAF2).copy(alpha = (0.72f + 0.28f * alphaFactor).coerceAtMost(1f)),
-                    Color(0xFFEEE8FF).copy(alpha = (0.72f + 0.28f * alphaFactor).coerceAtMost(1f))
+                    Color(0xFFFFF7ED).copy(alpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f)),
+                    Color(0xFFFDF2F8).copy(alpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f)),
+                    Color(0xFFF3E8FF).copy(alpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f))
                 )
             }
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.dp, if (previewDark) Color(0x88FB923C) else Color(0x88EA580C)),
-                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(1.2.dp, if (previewDark) Color(0xAAFB923C) else Color(0x88EA580C)),
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -453,33 +462,130 @@ fun ExamWidgetConfigureScreen(
                         )
                         if (showReminderBadge) {
                             Surface(
-                                color = Color(0x3316A34A),
+                                color = if (previewDark) Color(0x88142E24) else Color(0xFFDCFCE7),
+                                border = BorderStroke(1.dp, Color(0x6622C55E)),
                                 shape = CircleShape
                             ) {
-                                Text(
-                                    text = "یادآوری فعال",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (previewDark) Color(0xFF4ADE80) else Color(0xFF15803D),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF22C55E))
+                                    )
+                                    Text(
+                                        text = "یادآوری فعال",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (previewDark) Color(0xFFE2FBE8) else Color(0xFF14532D),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
-                    val meta1 = buildList {
-                        add("۱۴۰۵/۱۰/۲۲")
-                        if (showTime) add("۰۹:۰۰")
-                        if (showLocation) add("سالن ۱۰۲")
-                        if (showSeat) add("صندلی ۱۲")
-                    }.joinToString(" • ")
-                    PreviewExamRow(
-                        title = "مهندسی نرم‌افزار",
-                        meta = meta1,
-                        badge = "۲ روز مانده",
-                        highlighted = true,
-                        previewDark = previewDark,
-                        fontScale = fontScale
-                    )
-                    if (selectedCount == 2) {
+
+                    if (selectedCount == 1) {
+                        val meta1 = buildList {
+                            add("۱۴۰۵/۱۰/۲۲")
+                            if (showTime) add("۰۹:۰۰")
+                            if (showLocation) add("سالن ۱۰۲")
+                            if (showSeat) add("صندلی ۱۲")
+                        }.joinToString(" | ")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                            .background(if (previewDark) Color(0x66280B45) else Color.White.copy(alpha = 0.85f))
+                                            .border(
+                                                width = 4.dp,
+                                                brush = Brush.sweepGradient(
+                                                    listOf(Color(0xFFFDE047), Color(0xFFFB923C), Color(0xFFF43F5E), Color(0xFFC026D3), Color(0xFFFDE047))
+                                                ),
+                                                shape = CircleShape
+                                            )
+                                    ) {
+                                        Text(
+                                            text = "۵",
+                                            fontSize = (22f * fontScale).sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (previewDark) Color.White else Color(0xFF4A044E)
+                                        )
+                                    }
+                                    Text(
+                                        text = "روز تا\nامتحان بعدی",
+                                        fontSize = (13f * fontScale).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (previewDark) Color.White else Color(0xFF3B0764)
+                                    )
+                                }
+                                Surface(
+                                    color = if (previewDark) Color(0x8A2A1044) else Color.White.copy(alpha = 0.85f),
+                                    border = BorderStroke(1.dp, if (previewDark) Color(0x44FFFFFF) else Color(0x44C026D3)),
+                                    shape = CircleShape,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "🎓 مهندسی نرم‌افزار",
+                                        fontSize = (12f * fontScale).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (previewDark) Color.White else Color(0xFF1E1B4B),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Surface(
+                                    color = if (previewDark) Color(0x8A2A1044) else Color.White.copy(alpha = 0.85f),
+                                    border = BorderStroke(1.dp, if (previewDark) Color(0x44FFFFFF) else Color(0x44C026D3)),
+                                    shape = CircleShape,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = meta1,
+                                        fontSize = (10f * fontScale).sp,
+                                        color = if (previewDark) Color(0xFFFFEDD5) else Color(0xFF4A044E),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            Image(
+                                painter = painterResource(R.drawable.img_widget_exam_hero_3d),
+                                contentDescription = null,
+                                modifier = Modifier.size(84.dp)
+                            )
+                        }
+                    } else {
+                        val meta1 = buildList {
+                            add("۱۴۰۵/۱۰/۲۲")
+                            if (showTime) add("۰۹:۰۰")
+                            if (showLocation) add("سالن ۱۰۲")
+                            if (showSeat) add("صندلی ۱۲")
+                        }.joinToString(" • ")
+                        PreviewExamRow(
+                            title = "مهندسی نرم‌افزار",
+                            meta = meta1,
+                            badge = "۵ روز مانده",
+                            daysNum = "۵",
+                            highlighted = true,
+                            previewDark = previewDark,
+                            fontScale = fontScale
+                        )
                         val meta2 = buildList {
                             add("۱۴۰۵/۱۰/۲۶")
                             if (showTime) add("۱۳:۳۰")
@@ -488,7 +594,8 @@ fun ExamWidgetConfigureScreen(
                         PreviewExamRow(
                             title = "پایگاه داده‌ها",
                             meta = meta2,
-                            badge = "۶ روز مانده",
+                            badge = "۹ روز مانده",
+                            daysNum = "۹",
                             highlighted = false,
                             previewDark = previewDark,
                             fontScale = fontScale
@@ -780,55 +887,77 @@ private fun PreviewExamRow(
     title: String,
     meta: String,
     badge: String,
+    daysNum: String,
     highlighted: Boolean,
     previewDark: Boolean,
     fontScale: Float = 1f
 ) {
     Surface(
-        color = if (previewDark) Color(0xFF1F0B3F).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.80f),
+        color = if (previewDark) Color(0xFF210B3D).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.85f),
         border = BorderStroke(
             1.dp,
             when {
-                highlighted && previewDark -> Color(0x88F5B700)
+                highlighted && previewDark -> Color(0x88FB923C)
                 highlighted -> Color(0x88EA580C)
                 previewDark -> Color(0x44FFFFFF)
                 else -> Color(0x337C3AED)
             }
         ),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .border(
+                        width = 2.5.dp,
+                        brush = Brush.sweepGradient(
+                            listOf(Color(0xFFFDE047), Color(0xFFFB923C), Color(0xFFF43F5E), Color(0xFFFDE047))
+                        ),
+                        shape = CircleShape
+                    )
+            ) {
+                Text(
+                    text = daysNum,
+                    fontSize = (12.5f * fontScale).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (previewDark) Color.White else Color(0xFF4A044E)
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    fontSize = (13.5f * fontScale).sp,
+                    fontSize = (13f * fontScale).sp,
                     fontWeight = FontWeight.Bold,
                     color = if (previewDark) Color(0xFFF8FAFC) else Color(0xFF1E1B4B)
                 )
                 Text(
                     text = meta,
-                    fontSize = (10.5f * fontScale).sp,
-                    color = if (previewDark) Color(0xFFE9D5FF) else Color(0xFF475569)
+                    fontSize = (10f * fontScale).sp,
+                    color = if (previewDark) Color(0xFFFFEDD5) else Color(0xFF475569)
                 )
             }
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (highlighted) Color(0xFFF5B700) else Color(0xFF153425))
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
+            Surface(
+                color = if (previewDark) Color(0x88140C2E) else Color(0xFFF3E8FF),
+                border = BorderStroke(1.dp, if (highlighted) Color(0xFFFBBF24) else Color(0xFF4ADE80)),
+                shape = CircleShape
             ) {
                 Text(
                     text = badge,
-                    fontSize = (10.5f * fontScale).sp,
+                    fontSize = (9.5f * fontScale).sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (highlighted) Color(0xFF191200) else Color(0xFF4ADE80)
+                    color = if (previewDark) Color.White else Color(0xFF1E1B4B),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
         }

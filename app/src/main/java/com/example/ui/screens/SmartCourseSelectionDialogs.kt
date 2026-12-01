@@ -67,6 +67,8 @@ import com.example.domain.planner.SmartExamSpec
 import com.example.domain.planner.SmartSchedulePlan
 import com.example.domain.planner.SmartSessionSpec
 import com.example.ui.components.JalaliDatePickerDialog
+import com.example.ui.components.TerminoDeleteButton
+import com.example.ui.components.TerminoEditButton
 import com.example.ui.theme.StatusPassedColor
 import com.example.ui.viewmodel.SmartOfferingPreviewUiState
 import java.util.UUID
@@ -517,12 +519,14 @@ fun SmartOfferingPreviewDialog(
                                         )
                                     }
                                 }
-                                IconButton(onClick = { editingIndex = index }) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "ویرایش ردیف")
-                                }
-                                IconButton(onClick = { onRemoveRow(index) }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "حذف ردیف")
-                                }
+                                TerminoEditButton(
+                                    onClick = { editingIndex = index },
+                                    contentDescription = "ویرایش ردیف"
+                                )
+                                TerminoDeleteButton(
+                                    onClick = { onRemoveRow(index) },
+                                    contentDescription = "حذف ردیف"
+                                )
                             }
                         }
                     }

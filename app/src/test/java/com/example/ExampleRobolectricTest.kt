@@ -79,32 +79,46 @@ class ExampleRobolectricTest {
         assertEquals(ThemeMode.DARK, initial.themeMode)
         assertEquals(AppFont.VAZIRMATN, initial.selectedFont)
 
-        store.setSelectedFont(AppFont.SAHEL)
+        store.setSelectedFont(AppFont.BALOO)
         store.setThemeMode(ThemeMode.LIGHT)
 
         val updated = store.settingsFlow.first()
-        assertEquals(AppFont.SAHEL, updated.selectedFont)
+        assertEquals(AppFont.BALOO, updated.selectedFont)
         assertEquals(ThemeMode.LIGHT, updated.themeMode)
 
-        store.setSelectedFont(AppFont.SHABNAM)
-        assertEquals(AppFont.SHABNAM, store.settingsFlow.first().selectedFont)
+        store.setSelectedFont(AppFont.LALEZAR)
+        assertEquals(AppFont.LALEZAR, store.settingsFlow.first().selectedFont)
+
+        store.setThemeMode(ThemeMode.OCEAN)
+        assertEquals(ThemeMode.OCEAN, store.settingsFlow.first().themeMode)
+
+        store.setThemeMode(ThemeMode.EMERALD)
+        assertEquals(ThemeMode.EMERALD, store.settingsFlow.first().themeMode)
     }
 
     @Test
-    fun `theme uses Dark Teal in Light mode, keeps Gold in Dark mode, and maps distinct Persian fonts`() {
+    fun `theme uses Dark Teal in Light mode, keeps Gold in Dark mode, supports Ocean and Emerald, and maps distinct Persian fonts`() {
         var lightPrimary: androidx.compose.ui.graphics.Color? = null
         var darkPrimary: androidx.compose.ui.graphics.Color? = null
         var darkError: androidx.compose.ui.graphics.Color? = null
-        var sahelFamily: androidx.compose.ui.text.font.FontFamily? = null
+        var oceanPrimary: androidx.compose.ui.graphics.Color? = null
+        var emeraldPrimary: androidx.compose.ui.graphics.Color? = null
+        var balooFamily: androidx.compose.ui.text.font.FontFamily? = null
 
         composeRule.setContent {
-            ChartTahsiliTheme(themeMode = ThemeMode.LIGHT, selectedFont = AppFont.SAHEL) {
+            ChartTahsiliTheme(themeMode = ThemeMode.LIGHT, selectedFont = AppFont.BALOO) {
                 lightPrimary = MaterialTheme.colorScheme.primary
-                sahelFamily = MaterialTheme.typography.bodyLarge.fontFamily
+                balooFamily = MaterialTheme.typography.bodyLarge.fontFamily
             }
             ChartTahsiliTheme(themeMode = ThemeMode.DARK, selectedFont = AppFont.VAZIRMATN) {
                 darkPrimary = MaterialTheme.colorScheme.primary
                 darkError = MaterialTheme.colorScheme.error
+            }
+            ChartTahsiliTheme(themeMode = ThemeMode.OCEAN, selectedFont = AppFont.LALEZAR) {
+                oceanPrimary = MaterialTheme.colorScheme.primary
+            }
+            ChartTahsiliTheme(themeMode = ThemeMode.EMERALD, selectedFont = AppFont.IBM_PLEX) {
+                emeraldPrimary = MaterialTheme.colorScheme.primary
             }
         }
 
@@ -112,7 +126,9 @@ class ExampleRobolectricTest {
         assertEquals(DarkTealLight, lightPrimary)
         assertEquals(RichGoldDark, darkPrimary)
         assertEquals(SoftDeleteRedDark, darkError)
-        assertEquals(fontFamilyFor(AppFont.SAHEL), sahelFamily)
+        assertTrue(oceanPrimary != null && oceanPrimary != darkPrimary)
+        assertTrue(emeraldPrimary != null && emeraldPrimary != oceanPrimary)
+        assertEquals(fontFamilyFor(AppFont.BALOO), balooFamily)
     }
 
     @Test

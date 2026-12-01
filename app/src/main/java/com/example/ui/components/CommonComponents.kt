@@ -50,7 +50,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -274,9 +273,12 @@ fun GradeEntryDialog(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { asRetake = !asRetake }
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text("ثبت به عنوان اخذ مجدد", style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 "سابقه نمره قبلی حفظ می‌شود",
@@ -284,7 +286,7 @@ fun GradeEntryDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(checked = asRetake, onCheckedChange = { asRetake = it })
+                        TerminoSwitch(checked = asRetake, onCheckedChange = { asRetake = it })
                     }
                 }
             }
@@ -976,11 +978,10 @@ fun ProfileSwitcherSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("پروفایل‌های دانشجویی", style = MaterialTheme.typography.titleLarge)
-                Button(onClick = { showCreateDialog = true }) {
-                    Icon(Icons.Rounded.Add, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("پروفایل جدید")
-                }
+                TerminoAddActionButton(
+                    label = "پروفایل جدید",
+                    onClick = { showCreateDialog = true }
+                )
             }
 
             profiles.forEach { profile ->
@@ -1019,18 +1020,16 @@ fun ProfileSwitcherSheet(
                                 )
                             }
                         }
-                        Row {
-                            TextButton(onClick = { editingProfile = profile }) {
-                                Text("ویرایش")
-                            }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TerminoEditButton(
+                                onClick = { editingProfile = profile },
+                                contentDescription = "ویرایش پروفایل"
+                            )
                             if (profiles.size > 1) {
-                                IconButton(onClick = { onDelete(profile) }) {
-                                    Icon(
-                                        Icons.Rounded.Delete,
-                                        contentDescription = "حذف پروفایل",
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                }
+                                TerminoDeleteButton(
+                                    onClick = { onDelete(profile) },
+                                    contentDescription = "حذف پروفایل"
+                                )
                             }
                         }
                     }
@@ -1252,10 +1251,17 @@ fun ProfileEditorDialog(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { seedDefaultCurriculum = !seedDefaultCurriculum }
                     ) {
-                        Text("بارگذاری چارت پیش‌فرض (۳۳ درس)", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = seedDefaultCurriculum, onCheckedChange = { seedDefaultCurriculum = it })
+                        Text(
+                            "بارگذاری چارت پیش‌فرض (۳۳ درس)",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        TerminoSwitch(checked = seedDefaultCurriculum, onCheckedChange = { seedDefaultCurriculum = it })
                     }
                 }
             }

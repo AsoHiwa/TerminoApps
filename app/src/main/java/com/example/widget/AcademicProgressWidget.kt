@@ -34,6 +34,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -75,8 +76,8 @@ class AcademicProgressWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
             DpSize(110.dp, 100.dp),
-            DpSize(220.dp, 145.dp),
-            DpSize(300.dp, 220.dp)
+            DpSize(220.dp, 150.dp),
+            DpSize(310.dp, 225.dp)
         )
     )
 
@@ -139,15 +140,15 @@ private fun AcademicProgressWidgetContent(
     val context = LocalContext.current
     val size = LocalSize.current
     val isCompact = size.width < 205.dp || size.height < 120.dp
-    val isExpanded = size.width >= 275.dp && size.height >= 185.dp
+    val isExpanded = size.width >= 275.dp && size.height >= 180.dp
     val fontScale = appearance.fontScale
 
     val bgBitmap = WidgetVisualRenderer.renderProgressGlassBackground(
         opacityPercent = appearance.bgOpacityPercent,
         isDark = isDark
     )
-    val padH = if (isCompact) 7.dp else 10.dp
-    val padV = if (isCompact) 6.dp else 9.dp
+    val padH = if (isCompact) 8.dp else 12.dp
+    val padV = if (isCompact) 7.dp else 10.dp
 
     Column(
         modifier = GlanceModifier
@@ -161,13 +162,15 @@ private fun AcademicProgressWidgetContent(
             selectedFont = payload.selectedFont,
             currentTermLabel = payload.currentTermLabel,
             isCompact = isCompact,
+            isExpanded = isExpanded,
+            appearance = appearance,
             isDark = isDark,
             fontScale = fontScale,
             isSystemRtl = isSystemRtl,
             configIntent = configIntent
         )
 
-        Spacer(modifier = GlanceModifier.height(if (isCompact) 4.dp else 6.dp))
+        Spacer(modifier = GlanceModifier.height(if (isCompact) 4.dp else 7.dp))
 
         if (!payload.hasAnyProfile) {
             val emptyTile = WidgetVisualRenderer.renderProgressGlassTile(
@@ -194,204 +197,177 @@ private fun AcademicProgressWidgetContent(
             return@Column
         }
 
-        val highlightTile = WidgetVisualRenderer.renderProgressGlassTile(
-            opacityPercent = appearance.bgOpacityPercent,
-            highlighted = true,
-            isDark = isDark
-        )
-        val secondaryTile = WidgetVisualRenderer.renderProgressGlassTile(
-            opacityPercent = appearance.bgOpacityPercent,
-            highlighted = false,
-            isDark = isDark
-        )
-
         if (isCompact) {
-            // Compact layout: single crisp glass card showing Term GPA / Cumulative GPA + Progress bar
-            Column(
-                modifier = GlanceModifier
-                    .fillMaxSize()
-                    .background(ImageProvider(highlightTile))
-                    .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl)
-            ) {
-                val primaryGpa = if (showTermGpa && payload.currentTermGpa != null) {
-                    payload.currentTermGpa
-                } else {
-                    payload.cumulativeGpa
-                }
-                val primaryLabel = if (showTermGpa && payload.currentTermGpa != null) {
-                    "معدل ${payload.currentTermLabel}"
-                } else {
-                    "معدل کل"
-                }
-                val gpaText = DigitFormatter.formatGpa(primaryGpa, payload.usePersianDigits)
-                val gpaBmp = WidgetVisualRenderer.renderFontTextBitmap(
-                    context = context,
-                    text = gpaText,
-                    appFont = payload.selectedFont,
-                    textSizeSp = (19f * fontScale).coerceIn(16f, 24f),
-                    colorArgb = (if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)).toArgb(),
-                    isBold = true,
-                    maxWidthDp = 120
-                )
-                Text(
-                    text = primaryLabel,
-                    style = TextStyle(
-                        color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)),
-                        fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
-                        textAlign = physicalRightTextAlign()
-                    ),
-                    maxLines = 1
-                )
-                Spacer(modifier = GlanceModifier.height(2.dp))
-                Image(
-                    provider = ImageProvider(gpaBmp),
-                    contentDescription = gpaText,
-                    modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
-                )
-                if (showPercent) {
-                    Spacer(modifier = GlanceModifier.height(4.dp))
-                    val pctText = "${DigitFormatter.formatNumber(payload.progressPercent.roundToInt(), payload.usePersianDigits)}٪ پیشرفت"
-                    Text(
-                        text = pctText,
-                        style = TextStyle(
-                            color = ColorProvider(if (isDark) Color(0xFFE0F2FE) else Color(0xFF1E3A8A)),
-                            fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        maxLines = 1
-                    )
+            CompactProgressCard(
+                context = context,
+                payload = payload,
+                showTermGpa = showTermGpa,
+                showPercent = showPercent,
+                appearance = appearance,
+                isDark = isDark,
+                isSystemRtl = isSystemRtl,
+                fontScale = fontScale
+            )
+        } else {
+            // Two balanced GPA cards side-by-side + bottom wide progress bar card
+            if (showTermGpa || showCumulativeGpa) {
+                Row(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val termCard: @Composable (GlanceModifier) -> Unit = { mod ->
+                        TermGpaGlowingCard(
+                            context = context,
+                            payload = payload,
+                            isExpanded = isExpanded,
+                            fontScale = fontScale,
+                            appearance = appearance,
+                            isDark = isDark,
+                            modifier = mod.fillMaxHeight()
+                        )
+                    }
+                    val cumulativeCard: @Composable (GlanceModifier) -> Unit = { mod ->
+                        CumulativeGpaChartCard(
+                            context = context,
+                            payload = payload,
+                            isExpanded = isExpanded,
+                            fontScale = fontScale,
+                            appearance = appearance,
+                            isDark = isDark,
+                            modifier = mod.fillMaxHeight()
+                        )
+                    }
+
+                    if (isSystemRtl) {
+                        if (showTermGpa) {
+                            termCard(GlanceModifier.defaultWeight())
+                            if (showCumulativeGpa) Spacer(modifier = GlanceModifier.width(7.dp))
+                        }
+                        if (showCumulativeGpa) {
+                            cumulativeCard(GlanceModifier.defaultWeight())
+                        }
+                    } else {
+                        if (showCumulativeGpa) {
+                            cumulativeCard(GlanceModifier.defaultWeight())
+                            if (showTermGpa) Spacer(modifier = GlanceModifier.width(7.dp))
+                        }
+                        if (showTermGpa) {
+                            termCard(GlanceModifier.defaultWeight())
+                        }
+                    }
                 }
             }
-        } else {
-            // Medium / Expanded layout: Ring for Term GPA + Delta pill + Cumulative GPA + Progress bar
-            Row(
-                modifier = GlanceModifier
-                    .fillMaxWidth()
-                    .defaultWeight(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val statsPanel: @Composable (GlanceModifier) -> Unit = { mod ->
-                    Column(
-                        modifier = mod
-                            .background(ImageProvider(secondaryTile))
-                            .padding(horizontal = 9.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl)
-                    ) {
-                        if (showCumulativeGpa) {
-                            val cumGpaStr = DigitFormatter.formatGpa(payload.cumulativeGpa, payload.usePersianDigits)
-                            val cumBmp = WidgetVisualRenderer.renderFontTextBitmap(
-                                context = context,
-                                text = cumGpaStr,
-                                appFont = payload.selectedFont,
-                                textSizeSp = ((if (isExpanded) 17f else 15f) * fontScale).coerceIn(13f, 22f),
-                                colorArgb = (if (isDark) Color.White else Color(0xFF1E1B4B)).toArgb(),
-                                isBold = true,
-                                maxWidthDp = 120
-                            )
-                            Text(
-                                text = "معدل کل دوره",
-                                style = TextStyle(
-                                    color = ColorProvider(if (isDark) Color(0xFFA5B4FC) else Color(0xFF4338CA)),
-                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
-                                    textAlign = physicalRightTextAlign()
-                                ),
-                                maxLines = 1
-                            )
-                            Image(
-                                provider = ImageProvider(cumBmp),
-                                contentDescription = cumGpaStr,
-                                modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
-                            )
-                        }
 
-                        if (showPercent || showCredits) {
-                            Spacer(modifier = GlanceModifier.height(4.dp))
-                            val pctInt = payload.progressPercent.roundToInt().coerceIn(0, 100)
-                            val pctText = "${DigitFormatter.formatNumber(pctInt, payload.usePersianDigits)}٪"
-                            val creditsText = "${DigitFormatter.formatNumber(payload.passedCredits, payload.usePersianDigits)} از ${DigitFormatter.formatNumber(payload.totalCurriculumCredits, payload.usePersianDigits)} واحد"
-                            val summaryLine = when {
-                                showPercent && showCredits -> "$pctText پیشرفت • $creditsText"
-                                showPercent -> "$pctText پیشرفت تحصیلی"
-                                else -> "$creditsText گذرانده"
-                            }
-                            Text(
-                                text = summaryLine,
-                                style = TextStyle(
-                                    color = ColorProvider(if (isDark) Color(0xFF99F6E4) else Color(0xFF0F766E)),
-                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
-                                    fontWeight = FontWeight.Medium,
-                                    textAlign = physicalRightTextAlign()
-                                ),
-                                maxLines = 1
-                            )
-                            if (showPercent) {
-                                Spacer(modifier = GlanceModifier.height(4.dp))
-                                val barBmp = WidgetVisualRenderer.renderHorizontalProgressBarBitmap(
-                                    fraction = (payload.progressPercent / 100.0).toFloat(),
-                                    widthPx = 320,
-                                    heightPx = 14,
-                                    isDark = isDark
-                                )
-                                Image(
-                                    provider = ImageProvider(barBmp),
-                                    contentDescription = "نوار پیشرفت تحصیلی",
-                                    modifier = GlanceModifier
-                                        .fillMaxWidth()
-                                        .height(7.dp)
-                                )
-                            }
-                        }
-                    }
+            if (showPercent || showCredits) {
+                if (showTermGpa || showCumulativeGpa) {
+                    Spacer(modifier = GlanceModifier.height(7.dp))
                 }
-
-                val termRingPanel: @Composable (GlanceModifier) -> Unit = { mod ->
-                    TermGpaRingCard(
-                        context = context,
-                        payload = payload,
-                        isExpanded = isExpanded,
-                        fontScale = fontScale,
-                        isDark = isDark,
-                        tileBitmap = highlightTile,
-                        modifier = mod
-                    )
-                }
-
-                if (isSystemRtl) {
-                    statsPanel(GlanceModifier.defaultWeight())
-                    if (showTermGpa) {
-                        Spacer(modifier = GlanceModifier.width(6.dp))
-                        termRingPanel(GlanceModifier.width(if (isExpanded) 118.dp else 102.dp))
-                    }
-                } else {
-                    if (showTermGpa) {
-                        termRingPanel(GlanceModifier.width(if (isExpanded) 118.dp else 102.dp))
-                        Spacer(modifier = GlanceModifier.width(6.dp))
-                    }
-                    statsPanel(GlanceModifier.defaultWeight())
-                }
+                CreditsProgressBottomCard(
+                    context = context,
+                    payload = payload,
+                    showPercent = showPercent,
+                    showCredits = showCredits,
+                    isExpanded = isExpanded,
+                    fontScale = fontScale,
+                    appearance = appearance,
+                    isDark = isDark,
+                    isSystemRtl = isSystemRtl
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TermGpaRingCard(
+private fun CompactProgressCard(
+    context: Context,
+    payload: ProgressWidgetPayload,
+    showTermGpa: Boolean,
+    showPercent: Boolean,
+    appearance: WidgetAppearancePrefs,
+    isDark: Boolean,
+    isSystemRtl: Boolean,
+    fontScale: Float
+) {
+    val cardBmp = WidgetVisualRenderer.renderTermGpaGlowCardBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark
+    )
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .background(ImageProvider(cardBmp))
+            .padding(9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        val primaryGpa = if (showTermGpa && payload.currentTermGpa != null) {
+            payload.currentTermGpa
+        } else {
+            payload.cumulativeGpa
+        }
+        val primaryLabel = if (showTermGpa && payload.currentTermGpa != null) {
+            "معدل ${payload.currentTermLabel}"
+        } else {
+            "معدل کل"
+        }
+        val gpaText = DigitFormatter.formatGpa(primaryGpa, payload.usePersianDigits)
+        val gpaBmp = WidgetVisualRenderer.renderFontTextBitmap(
+            context = context,
+            text = gpaText,
+            appFont = payload.selectedFont,
+            textSizeSp = (19f * fontScale).coerceIn(16f, 24f),
+            colorArgb = (if (isDark) Color.White else Color(0xFF0F766E)).toArgb(),
+            isBold = true,
+            maxWidthDp = 120,
+            centered = true
+        )
+        Text(
+            text = primaryLabel,
+            style = TextStyle(
+                color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)),
+                fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
+                textAlign = TextAlign.Center
+            ),
+            maxLines = 1
+        )
+        Spacer(modifier = GlanceModifier.height(2.dp))
+        Image(
+            provider = ImageProvider(gpaBmp),
+            contentDescription = gpaText,
+            modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+        )
+        if (showPercent) {
+            Spacer(modifier = GlanceModifier.height(4.dp))
+            val barBmp = WidgetVisualRenderer.renderThickGradientProgressBarBitmap(
+                fraction = (payload.progressPercent / 100.0).toFloat(),
+                widthPx = 220,
+                heightPx = 16,
+                isDark = isDark
+            )
+            Image(
+                provider = ImageProvider(barBmp),
+                contentDescription = "نوار پیشرفت",
+                modifier = GlanceModifier.fillMaxWidth().height(8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun TermGpaGlowingCard(
     context: Context,
     payload: ProgressWidgetPayload,
     isExpanded: Boolean,
     fontScale: Float,
+    appearance: WidgetAppearancePrefs,
     isDark: Boolean,
-    tileBitmap: android.graphics.Bitmap,
-    modifier: GlanceModifier
+    modifier: GlanceModifier = GlanceModifier
 ) {
-    val ringSize = if (isExpanded) 68.dp else 56.dp
-    val ringFraction = ((payload.currentTermGpa ?: 0.0) / 20.0).toFloat().coerceIn(0f, 1f)
-    val ringBmp = WidgetVisualRenderer.renderProgressRingBitmap(
-        fraction = ringFraction,
-        px = 180,
+    val cardBmp = WidgetVisualRenderer.renderTermGpaGlowCardBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
         isDark = isDark
     )
     val gpaText = DigitFormatter.formatGpa(payload.currentTermGpa, payload.usePersianDigits)
@@ -399,48 +375,39 @@ private fun TermGpaRingCard(
         context = context,
         text = gpaText,
         appFont = payload.selectedFont,
-        textSizeSp = ((if (isExpanded) 14f else 12.5f) * fontScale).coerceIn(11f, 18f),
-        colorArgb = (if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)).toArgb(),
+        textSizeSp = ((if (isExpanded) 21f else 18f) * fontScale).coerceIn(15f, 26f),
+        colorArgb = (if (isDark) Color.White else Color(0xFF064E3B)).toArgb(),
         isBold = true,
-        maxWidthDp = 64,
+        maxWidthDp = 115,
         centered = true
     )
 
     Column(
         modifier = modifier
-            .background(ImageProvider(tileBitmap))
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .background(ImageProvider(cardBmp))
+            .padding(horizontal = 8.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = GlanceModifier.size(ringSize)
-        ) {
-            Image(
-                provider = ImageProvider(ringBmp),
-                contentDescription = null,
-                modifier = GlanceModifier.fillMaxSize()
-            )
-            Image(
-                provider = ImageProvider(gpaBmp),
-                contentDescription = gpaText,
-                modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
-            )
-        }
-        Spacer(modifier = GlanceModifier.height(2.dp))
         Text(
-            text = "معدل ${payload.currentTermLabel}",
+            text = "معدل ترم جاری",
             style = TextStyle(
-                color = ColorProvider(if (isDark) Color(0xFFE0F2FE) else Color(0xFF0F172A)),
-                fontSize = (9f * fontScale).coerceIn(8f, 11.5f).sp,
-                fontWeight = FontWeight.Bold,
+                color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)),
+                fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
+                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center
             ),
             maxLines = 1
         )
+        Spacer(modifier = GlanceModifier.height(2.dp))
+        Image(
+            provider = ImageProvider(gpaBmp),
+            contentDescription = gpaText,
+            modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+        )
         payload.previousTermDelta?.let { delta ->
-            val sign = if (delta >= 0.0) "+" else "−"
+            Spacer(modifier = GlanceModifier.height(2.dp))
+            val arrow = if (delta >= 0.0) "↑ +" else "↓ −"
             val formatted = DigitFormatter.formatGpa(abs(delta), payload.usePersianDigits)
             val deltaColor = if (delta >= 0.0) {
                 if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
@@ -448,10 +415,10 @@ private fun TermGpaRingCard(
                 if (isDark) Color(0xFFFDA4AF) else Color(0xFFBE123C)
             }
             Text(
-                text = "$sign$formatted از ترم قبل",
+                text = "$arrow$formatted",
                 style = TextStyle(
                     color = ColorProvider(deltaColor),
-                    fontSize = (8.5f * fontScale).coerceIn(7.5f, 11f).sp,
+                    fontSize = (10f * fontScale).coerceIn(8.5f, 13f).sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 ),
@@ -462,11 +429,212 @@ private fun TermGpaRingCard(
 }
 
 @Composable
+private fun CumulativeGpaChartCard(
+    context: Context,
+    payload: ProgressWidgetPayload,
+    isExpanded: Boolean,
+    fontScale: Float,
+    appearance: WidgetAppearancePrefs,
+    isDark: Boolean,
+    modifier: GlanceModifier = GlanceModifier
+) {
+    val tileBmp = WidgetVisualRenderer.renderProgressGlassTile(
+        opacityPercent = appearance.bgOpacityPercent,
+        highlighted = false,
+        isDark = isDark
+    )
+    val gpaText = DigitFormatter.formatGpa(payload.cumulativeGpa, payload.usePersianDigits)
+    val gpaBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = gpaText,
+        appFont = payload.selectedFont,
+        textSizeSp = ((if (isExpanded) 21f else 18f) * fontScale).coerceIn(15f, 26f),
+        colorArgb = (if (isDark) Color.White else Color(0xFF1E1B4B)).toArgb(),
+        isBold = true,
+        maxWidthDp = 115,
+        centered = true
+    )
+    val miniChartBmp = WidgetVisualRenderer.renderMiniBarChartBitmap(isDark = isDark)
+
+    Column(
+        modifier = modifier
+            .background(ImageProvider(tileBmp))
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "معدل کل",
+            style = TextStyle(
+                color = ColorProvider(if (isDark) Color(0xFFC7D2FE) else Color(0xFF4338CA)),
+                fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center
+            ),
+            maxLines = 1
+        )
+        Spacer(modifier = GlanceModifier.height(2.dp))
+        Image(
+            provider = ImageProvider(gpaBmp),
+            contentDescription = gpaText,
+            modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+        )
+        Spacer(modifier = GlanceModifier.height(3.dp))
+        Image(
+            provider = ImageProvider(miniChartBmp),
+            contentDescription = null,
+            modifier = GlanceModifier.width(24.dp).height(16.dp)
+        )
+    }
+}
+
+@Composable
+private fun CreditsProgressBottomCard(
+    context: Context,
+    payload: ProgressWidgetPayload,
+    showPercent: Boolean,
+    showCredits: Boolean,
+    isExpanded: Boolean,
+    fontScale: Float,
+    appearance: WidgetAppearancePrefs,
+    isDark: Boolean,
+    isSystemRtl: Boolean
+) {
+    val tileBmp = WidgetVisualRenderer.renderProgressGlassTile(
+        opacityPercent = appearance.bgOpacityPercent,
+        highlighted = false,
+        widthPx = 520,
+        heightPx = 120,
+        isDark = isDark
+    )
+    val checkBmp = WidgetVisualRenderer.renderCheckCircleBadgeBitmap()
+    val pctInt = payload.progressPercent.roundToInt().coerceIn(0, 100)
+    val pctLabel = "${DigitFormatter.formatNumber(pctInt, payload.usePersianDigits)}٪"
+    val pctBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = pctLabel,
+        appFont = payload.selectedFont,
+        textSizeSp = ((if (isExpanded) 17f else 15f) * fontScale).coerceIn(13f, 22f),
+        colorArgb = (if (isDark) Color.White else Color(0xFF0F172A)).toArgb(),
+        isBold = true,
+        maxWidthDp = 64
+    )
+    val creditsText = "${DigitFormatter.formatNumber(payload.passedCredits, payload.usePersianDigits)} از ${DigitFormatter.formatNumber(payload.totalCurriculumCredits, payload.usePersianDigits)} واحد"
+    val barBmp = WidgetVisualRenderer.renderThickGradientProgressBarBitmap(
+        fraction = (payload.progressPercent / 100.0).toFloat(),
+        widthPx = 400,
+        heightPx = 22,
+        isDark = isDark
+    )
+
+    Column(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .background(ImageProvider(tileBmp))
+            .padding(horizontal = 10.dp, vertical = 7.dp)
+    ) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val creditsGroup: @Composable () -> Unit = {
+                if (showCredits) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!isSystemRtl) {
+                            Text(
+                                text = creditsText,
+                                style = TextStyle(
+                                    color = ColorProvider(if (isDark) Color.White else Color(0xFF0F172A)),
+                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
+                            )
+                            Spacer(modifier = GlanceModifier.width(5.dp))
+                            Image(provider = ImageProvider(checkBmp), contentDescription = null, modifier = GlanceModifier.size(16.dp))
+                        } else {
+                            Image(provider = ImageProvider(checkBmp), contentDescription = null, modifier = GlanceModifier.size(16.dp))
+                            Spacer(modifier = GlanceModifier.width(5.dp))
+                            Text(
+                                text = creditsText,
+                                style = TextStyle(
+                                    color = ColorProvider(if (isDark) Color.White else Color(0xFF0F172A)),
+                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+            val labelGroup: @Composable () -> Unit = {
+                Text(
+                    text = "پیشرفت واحدها",
+                    style = TextStyle(
+                        color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)),
+                        fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    maxLines = 1
+                )
+            }
+
+            if (isSystemRtl) {
+                creditsGroup()
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                labelGroup()
+            } else {
+                labelGroup()
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                creditsGroup()
+            }
+        }
+
+        if (showPercent) {
+            Spacer(modifier = GlanceModifier.height(5.dp))
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isSystemRtl) {
+                    Image(
+                        provider = ImageProvider(barBmp),
+                        contentDescription = "نوار پیشرفت تحصیلی",
+                        modifier = GlanceModifier.defaultWeight().height(10.dp)
+                    )
+                    Spacer(modifier = GlanceModifier.width(8.dp))
+                    Image(
+                        provider = ImageProvider(pctBmp),
+                        contentDescription = pctLabel,
+                        modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+                    )
+                } else {
+                    Image(
+                        provider = ImageProvider(pctBmp),
+                        contentDescription = pctLabel,
+                        modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+                    )
+                    Spacer(modifier = GlanceModifier.width(8.dp))
+                    Image(
+                        provider = ImageProvider(barBmp),
+                        contentDescription = "نوار پیشرفت تحصیلی",
+                        modifier = GlanceModifier.defaultWeight().height(10.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ProgressWidgetHeaderRow(
     context: Context,
     selectedFont: AppFont,
     currentTermLabel: String,
     isCompact: Boolean,
+    isExpanded: Boolean,
+    appearance: WidgetAppearancePrefs,
     isDark: Boolean,
     fontScale: Float,
     isSystemRtl: Boolean,
@@ -477,13 +645,13 @@ private fun ProgressWidgetHeaderRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (isSystemRtl) {
-            ProgressHeaderTitleGroup(context, selectedFont, isCompact, isDark, fontScale, iconOnRight = false)
+            ProgressHeaderTitleGroup(context, selectedFont, isCompact, isExpanded, isDark, fontScale, iconOnRight = false)
             Spacer(modifier = GlanceModifier.defaultWeight())
-            ProgressHeaderActionGroup(currentTermLabel, isCompact, isDark, fontScale, configIntent)
+            ProgressHeaderActionGroup(currentTermLabel, isCompact, appearance, isDark, fontScale, configIntent)
         } else {
-            ProgressHeaderActionGroup(currentTermLabel, isCompact, isDark, fontScale, configIntent)
+            ProgressHeaderActionGroup(currentTermLabel, isCompact, appearance, isDark, fontScale, configIntent)
             Spacer(modifier = GlanceModifier.defaultWeight())
-            ProgressHeaderTitleGroup(context, selectedFont, isCompact, isDark, fontScale, iconOnRight = true)
+            ProgressHeaderTitleGroup(context, selectedFont, isCompact, isExpanded, isDark, fontScale, iconOnRight = true)
         }
     }
 }
@@ -493,29 +661,37 @@ private fun ProgressHeaderTitleGroup(
     context: Context,
     selectedFont: AppFont,
     isCompact: Boolean,
+    isExpanded: Boolean,
     isDark: Boolean,
     fontScale: Float,
     iconOnRight: Boolean
 ) {
-    val titleColor = if (isDark) Color(0xFFE0F2FE) else Color(0xFF1E1B4B)
+    val titleColor = if (isDark) Color.White else Color(0xFF1E1B4B)
     val titleText = if (isCompact) "پیشرفت تحصیلی" else "معدل و پیشرفت تحصیلی"
     val titleBmp = WidgetVisualRenderer.renderFontTextBitmap(
         context = context,
         text = titleText,
         appFont = selectedFont,
-        textSizeSp = ((if (isCompact) 11f else 12.5f) * fontScale).coerceIn(9.5f, 15.5f),
+        textSizeSp = ((if (isCompact) 11f else 12.8f) * fontScale).coerceIn(9.5f, 16f),
         colorArgb = titleColor.toArgb(),
         isBold = true,
-        maxWidthDp = if (isCompact) 95 else 155
+        maxWidthDp = if (isCompact) 95 else 150
     )
+    val capRes = if (isCompact) R.drawable.ic_widget_graduation else R.drawable.img_widget_grad_cap_3d
+    val capSize = when {
+        isCompact -> 18.dp
+        isExpanded -> 34.dp
+        else -> 28.dp
+    }
+
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (!iconOnRight) {
             Image(
-                provider = ImageProvider(R.drawable.ic_widget_graduation),
+                provider = ImageProvider(capRes),
                 contentDescription = titleText,
-                modifier = GlanceModifier.size(if (isCompact) 16.dp else 20.dp)
+                modifier = GlanceModifier.size(capSize)
             )
-            Spacer(modifier = GlanceModifier.width(4.dp))
+            Spacer(modifier = GlanceModifier.width(5.dp))
         }
         Image(
             provider = ImageProvider(titleBmp),
@@ -523,11 +699,11 @@ private fun ProgressHeaderTitleGroup(
             modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
         )
         if (iconOnRight) {
-            Spacer(modifier = GlanceModifier.width(4.dp))
+            Spacer(modifier = GlanceModifier.width(5.dp))
             Image(
-                provider = ImageProvider(R.drawable.ic_widget_graduation),
+                provider = ImageProvider(capRes),
                 contentDescription = titleText,
-                modifier = GlanceModifier.size(if (isCompact) 16.dp else 20.dp)
+                modifier = GlanceModifier.size(capSize)
             )
         }
     }
@@ -537,18 +713,33 @@ private fun ProgressHeaderTitleGroup(
 private fun ProgressHeaderActionGroup(
     currentTermLabel: String,
     isCompact: Boolean,
+    appearance: WidgetAppearancePrefs,
     isDark: Boolean,
     fontScale: Float,
     configIntent: Intent
 ) {
-    val btnSize = if (isCompact) 22.dp else 25.dp
-    val iconSize = if (isCompact) 12.dp else 14.dp
-    val controlBg = if (isDark) R.drawable.widget_card_class_glass else R.drawable.widget_slate_pill
+    val btnSize = if (isCompact) 22.dp else 24.dp
+    val iconSize = if (isCompact) 11.dp else 13.dp
+    val circleBtnBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        accentColorArgb = 0xFF818CF8.toInt()
+    )
+    val termPillBg = WidgetVisualRenderer.renderAuroraPillBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        borderColorArgb = if (isDark) 0x55818CF8 else 0x446366F1,
+        fillTopArgb = if (isDark) 0x881F1D57.toInt() else 0xDDE0E7FF.toInt(),
+        fillBottomArgb = if (isDark) 0xAA0F1942.toInt() else 0xDDCFFAFE.toInt(),
+        widthPx = 150,
+        heightPx = 46
+    )
+
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = GlanceModifier
                 .size(btnSize)
-                .background(ImageProvider(controlBg))
+                .background(ImageProvider(circleBtnBg))
                 .clickable(actionStartIntentActivity(configIntent)),
             contentAlignment = Alignment.Center
         ) {
@@ -562,7 +753,7 @@ private fun ProgressHeaderActionGroup(
         Box(
             modifier = GlanceModifier
                 .size(btnSize)
-                .background(ImageProvider(controlBg))
+                .background(ImageProvider(circleBtnBg))
                 .clickable(actionRunCallback<RefreshProgressWidgetAction>()),
             contentAlignment = Alignment.Center
         ) {
@@ -576,13 +767,14 @@ private fun ProgressHeaderActionGroup(
             Spacer(modifier = GlanceModifier.width(4.dp))
             Box(
                 modifier = GlanceModifier
-                    .background(ImageProvider(controlBg))
-                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                    .background(ImageProvider(termPillBg))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = currentTermLabel,
                     style = TextStyle(
-                        color = ColorProvider(Color.White),
+                        color = ColorProvider(if (isDark) Color.White else Color(0xFF1E1B4B)),
                         fontSize = (9f * fontScale).coerceIn(8f, 12f).sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center

@@ -28,14 +28,16 @@ enum class WeekParity(val titleFa: String) {
 enum class ThemeMode(val titleFa: String) {
     SYSTEM("خودکار (مطابق سیستم)"),
     LIGHT("روشن"),
-    DARK("تاریک")
+    DARK("تاریک"),
+    OCEAN("اقیانوسی"),
+    EMERALD("زمردی")
 }
 
 enum class AppFont(val titleFa: String, val subtitleFa: String) {
     VAZIRMATN("وزیرمتن (پیش‌فرض)", "فونت استاندارد، مدرن و خوانای فارسی"),
     IBM_PLEX("آی‌بی‌ام پلکس فارسی", "سبک هندسی و منظم برای خوانایی بالا"),
-    SAHEL("ساحل", "فونت نرم، متمایز و چشم‌نواز فارسی"),
-    SHABNAM("شبنم", "فونت ظریف و کلاسیک شبیه ایران‌سنس")
+    BALOO("بالو فارسی", "فونت نرم، گرد و دوستانه با خوانایی بالا"),
+    LALEZAR("لاله‌زار", "فونت متمایز، پرقدرت و نمایشی فارسی")
 }
 
 enum class GpaLevel(val code: String, val titleFa: String) {

@@ -58,7 +58,10 @@ class SettingsDataStore @Inject constructor(
         val themeStr = prefs[Keys.THEME_MODE] ?: ThemeMode.DARK.name
         val theme = runCatching { ThemeMode.valueOf(themeStr) }.getOrDefault(ThemeMode.DARK)
         val fontStr = prefs[Keys.SELECTED_FONT] ?: AppFont.VAZIRMATN.name
-        val font = runCatching { AppFont.valueOf(fontStr) }.getOrDefault(AppFont.VAZIRMATN)
+        val font = when (fontStr) {
+            "SAHEL", "SHABNAM" -> AppFont.VAZIRMATN
+            else -> runCatching { AppFont.valueOf(fontStr) }.getOrDefault(AppFont.VAZIRMATN)
+        }
         val hasHashedPin = !prefs[Keys.APP_LOCK_PIN_HASH].isNullOrBlank() &&
             !prefs[Keys.APP_LOCK_PIN_SALT].isNullOrBlank()
         val legacyPin = prefs[Keys.LEGACY_APP_LOCK_PIN]?.takeIf { it.isNotEmpty() }

@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,6 +63,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import com.example.R
 import com.example.data.local.preferences.SettingsDataStore
 import com.example.domain.calculator.ClassDisplayMode
 import com.example.domain.model.AppFont
@@ -87,6 +91,7 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
 
         setContent {
             var selectedFont by remember { mutableStateOf(AppFont.VAZIRMATN) }
+            var appThemeMode by remember { mutableStateOf(ThemeMode.DARK) }
             var displayCount by remember { mutableIntStateOf(WidgetAppearancePrefs.DEFAULT_CLASS_DISPLAY_COUNT) }
             var displayMode by remember { mutableStateOf(ClassDisplayMode.ALL_UPCOMING) }
             var fontSizeLevel by remember { mutableStateOf(WidgetFontSizeLevel.MEDIUM) }
@@ -100,7 +105,9 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
 
             LaunchedEffect(appWidgetId) {
                 runCatching {
-                    selectedFont = SettingsDataStore(applicationContext).settingsFlow.first().selectedFont
+                    val settings = SettingsDataStore(applicationContext).settingsFlow.first()
+                    selectedFont = settings.selectedFont
+                    appThemeMode = settings.themeMode
                 }
                 if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                     runCatching {
@@ -126,7 +133,7 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
             }
 
             ChartTahsiliTheme(
-                themeMode = ThemeMode.DARK,
+                themeMode = appThemeMode,
                 selectedFont = selectedFont
             ) {
                 UpcomingClassWidgetConfigureScreen(
@@ -384,24 +391,24 @@ fun UpcomingClassWidgetConfigureScreen(
                 onThemeModeChange = onThemeModeChange
             )
 
-            // Live Glass Preview
+            // Live Aurora Glass Preview matching Reference Image 2
             val previewColors = if (previewDark) {
                 listOf(
-                    Color(0xFF0A396B).copy(alpha = alphaFactor),
-                    Color(0xFF0D5E82).copy(alpha = alphaFactor),
-                    Color(0xFF081734).copy(alpha = alphaFactor)
+                    Color(0xFF04122E).copy(alpha = alphaFactor),
+                    Color(0xFF082E61).copy(alpha = alphaFactor),
+                    Color(0xFF0B4E7E).copy(alpha = alphaFactor)
                 )
             } else {
                 listOf(
-                    Color(0xFFF0F9FF).copy(alpha = (0.72f + 0.28f * alphaFactor).coerceAtMost(1f)),
-                    Color(0xFFE0F2FE).copy(alpha = (0.72f + 0.28f * alphaFactor).coerceAtMost(1f)),
-                    Color(0xFFDBEAFE).copy(alpha = (0.72f + 0.28f * alphaFactor).coerceAtMost(1f))
+                    Color(0xFFF0F9FF).copy(alpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f)),
+                    Color(0xFFE0F2FE).copy(alpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f)),
+                    Color(0xFFDBEAFE).copy(alpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f))
                 )
             }
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.dp, if (previewDark) Color(0x8838BDF8) else Color(0x880284C7)),
-                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(1.2.dp, if (previewDark) Color(0xAA22D3EE) else Color(0x880284C7)),
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -411,38 +418,95 @@ fun UpcomingClassWidgetConfigureScreen(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "پیش‌نمایش زنده ویجت",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (previewDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E),
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "پیش‌نمایش زنده ویجت",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (previewDark) Color.White else Color(0xFF0C4A6E),
+                            fontWeight = FontWeight.Bold
+                        )
+                        Surface(
+                            color = if (previewDark) Color(0x88082348) else Color(0xFFE0F2FE),
+                            border = BorderStroke(1.dp, Color(0x6622C55E)),
+                            shape = CircleShape
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF22C55E))
+                                )
+                                Text(
+                                    text = "امروز",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (previewDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
                     val meta1 = buildList {
-                        add("هم‌اکنون • ۱۰:۰۰-۰۸:۳۰")
-                        if (showLocation) add("کلاس ۲۰۴")
+                        if (showLocation) add("سالن ۲۰۴")
                         if (showInstructor) add("دکتر احمدی")
                     }.joinToString(" • ")
                     PreviewClassRow(
-                        name = "مهندسی نرم‌افزار",
+                        name = "ساختمان داده‌ها",
+                        time = "۰۹:۰۰ - ۱۰:۳۰",
                         meta = meta1,
                         badge = "در حال برگزاری",
+                        dotColor = Color(0xFF22D3EE),
                         isOngoing = true,
                         previewDark = previewDark,
                         fontScale = fontScale
                     )
                     if (displayCount > 1 && displayMode == ClassDisplayMode.ALL_UPCOMING) {
                         val meta2 = buildList {
-                            add("امروز • ۱۴:۰۰-۱۲:۳۰")
                             if (showLocation) add("سایت ۱")
-                            if (showInstructor) add("دکتر کریمی")
+                            if (showInstructor) add("دکتر رضایی")
                         }.joinToString(" • ")
                         PreviewClassRow(
                             name = "پایگاه داده‌ها",
+                            time = "۱۳:۰۰ - ۱۴:۳۰",
                             meta = meta2,
-                            badge = "۲ ساعت مانده",
+                            badge = "",
+                            dotColor = Color(0xFFA855F7),
                             isOngoing = false,
                             previewDark = previewDark,
                             fontScale = fontScale
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            color = if (previewDark) Color(0x88082348) else Color(0xFFE0F2FE),
+                            border = BorderStroke(1.dp, if (previewDark) Color(0x5538BDF8) else Color(0x550284C7)),
+                            shape = CircleShape,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "📅 مشاهده برنامه کامل",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (previewDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                        Image(
+                            painter = painterResource(R.drawable.img_widget_class_desk_3d),
+                            contentDescription = null,
+                            modifier = Modifier.size(44.dp)
                         )
                     }
                 }
@@ -489,64 +553,76 @@ fun UpcomingClassWidgetConfigureScreen(
 @Composable
 private fun PreviewClassRow(
     name: String,
+    time: String,
     meta: String,
     badge: String,
+    dotColor: Color,
     isOngoing: Boolean,
     previewDark: Boolean,
     fontScale: Float
 ) {
     val bgColor = when {
-        isOngoing && previewDark -> Color(0x5516A34A)
-        isOngoing -> Color(0xFFDCFCE7)
-        previewDark -> Color(0x550B2545)
-        else -> Color.White.copy(alpha = 0.85f)
+        isOngoing && previewDark -> Color(0x550E7490)
+        isOngoing -> Color(0xFFE0F2FE)
+        else -> Color.Transparent
     }
     Surface(
         color = bgColor,
-        border = BorderStroke(
-            1.dp,
-            if (isOngoing) Color(0x994ADE80) else if (previewDark) Color(0x557DD3FC) else Color(0x440284C7)
-        ),
-        shape = RoundedCornerShape(14.dp),
+        border = if (isOngoing) BorderStroke(1.2.dp, Color(0xCC22D3EE)) else null,
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Text(
+                text = time,
+                fontSize = (10f * fontScale).sp,
+                fontWeight = FontWeight.Bold,
+                color = if (previewDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)
+            )
+            if (badge.isNotBlank()) {
+                Surface(
+                    color = if (previewDark) Color(0xAA0C4A3E) else Color(0xFFDCFCE7),
+                    border = BorderStroke(1.dp, Color(0x8822C55E)),
+                    shape = CircleShape
+                ) {
+                    Text(
+                        text = badge,
+                        fontSize = (9f * fontScale).sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (previewDark) Color.White else Color(0xFF064E3B),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.End
+            ) {
                 Text(
                     text = name,
-                    fontSize = (13.5f * fontScale).sp,
+                    fontSize = (12.5f * fontScale).sp,
                     fontWeight = FontWeight.Bold,
                     color = if (previewDark) Color.White else Color(0xFF0F172A)
                 )
-                Text(
-                    text = meta,
-                    fontSize = (10.5f * fontScale).sp,
-                    color = when {
-                        isOngoing && previewDark -> Color(0xFFBBF7D0)
-                        isOngoing -> Color(0xFF15803D)
-                        previewDark -> Color(0xFFFDE68A)
-                        else -> Color(0xFF0369A1)
-                    }
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (isOngoing) Color(0xFF16A34A) else Color(0xFF1E293B))
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = badge,
-                    fontSize = (10f * fontScale).sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isOngoing) Color.White else Color(0xFF7DD3FC)
-                )
+                if (meta.isNotBlank()) {
+                    Text(
+                        text = meta,
+                        fontSize = (9.5f * fontScale).sp,
+                        color = if (previewDark) Color(0xFF93C5FD) else Color(0xFF0284C7)
+                    )
+                }
             }
         }
     }

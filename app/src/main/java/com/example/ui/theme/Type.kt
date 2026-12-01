@@ -9,6 +9,10 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.model.AppFont
 
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.FontVariation
+
+@OptIn(ExperimentalTextApi::class)
 fun fontFamilyFor(appFont: AppFont): FontFamily = when (appFont) {
     AppFont.VAZIRMATN -> FontFamily(
         Font(R.font.vazirmatn_regular, FontWeight.Normal),
@@ -22,17 +26,33 @@ fun fontFamilyFor(appFont: AppFont): FontFamily = when (appFont) {
         Font(R.font.ibm_plex_sans_arabic_semibold, FontWeight.SemiBold),
         Font(R.font.ibm_plex_sans_arabic_bold, FontWeight.Bold)
     )
-    AppFont.SAHEL -> FontFamily(
-        Font(R.font.sahel_regular, FontWeight.Normal),
-        Font(R.font.sahel_regular, FontWeight.Medium),
-        Font(R.font.sahel_semibold, FontWeight.SemiBold),
-        Font(R.font.sahel_bold, FontWeight.Bold)
+    AppFont.BALOO -> FontFamily(
+        Font(
+            R.font.baloo_bhaijaan_2,
+            FontWeight.Normal,
+            variationSettings = FontVariation.Settings(FontVariation.weight(400))
+        ),
+        Font(
+            R.font.baloo_bhaijaan_2,
+            FontWeight.Medium,
+            variationSettings = FontVariation.Settings(FontVariation.weight(500))
+        ),
+        Font(
+            R.font.baloo_bhaijaan_2,
+            FontWeight.SemiBold,
+            variationSettings = FontVariation.Settings(FontVariation.weight(600))
+        ),
+        Font(
+            R.font.baloo_bhaijaan_2,
+            FontWeight.Bold,
+            variationSettings = FontVariation.Settings(FontVariation.weight(700))
+        )
     )
-    AppFont.SHABNAM -> FontFamily(
-        Font(R.font.shabnam_regular, FontWeight.Normal),
-        Font(R.font.shabnam_regular, FontWeight.Medium),
-        Font(R.font.shabnam_bold, FontWeight.SemiBold),
-        Font(R.font.shabnam_bold, FontWeight.Bold)
+    AppFont.LALEZAR -> FontFamily(
+        Font(R.font.lalezar_regular, FontWeight.Normal),
+        Font(R.font.lalezar_regular, FontWeight.Medium),
+        Font(R.font.lalezar_regular, FontWeight.SemiBold),
+        Font(R.font.lalezar_regular, FontWeight.Bold)
     )
 }
 

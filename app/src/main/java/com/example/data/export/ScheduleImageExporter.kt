@@ -777,8 +777,8 @@ class ScheduleImageExporter @Inject constructor(
         val fontRes = when (selectedFont) {
             AppFont.VAZIRMATN -> R.font.vazirmatn_regular
             AppFont.IBM_PLEX -> R.font.ibm_plex_sans_arabic_regular
-            AppFont.SAHEL -> R.font.sahel_regular
-            AppFont.SHABNAM -> R.font.shabnam_regular
+            AppFont.BALOO -> R.font.baloo_bhaijaan_2
+            AppFont.LALEZAR -> R.font.lalezar_regular
         }
         return runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull() ?: Typeface.DEFAULT
     }

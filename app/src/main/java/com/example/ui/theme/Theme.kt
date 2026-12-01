@@ -25,7 +25,64 @@ import com.example.domain.model.CourseStatus
 import com.example.domain.model.GpaLevel
 import com.example.domain.model.ThemeMode
 
+data class TerminoExtendedPalette(
+    val heroGradientColors: List<Color>,
+    val heroAmbientGlow: Color,
+    val heroCardOverlay: Color,
+    val heroCardBorder: Color,
+    val heroSubtitleColor: Color,
+    val splashGradientColors: List<Color>,
+    val keypadSurface: Color,
+    val keypadBorder: Color
+)
+
+private val DarkTerminoPalette = TerminoExtendedPalette(
+    heroGradientColors = listOf(Color(0xFF1B1F27), Color(0xFF141820), Color(0xFF101319)),
+    heroAmbientGlow = RichGoldDark,
+    heroCardOverlay = Color(0xFF1E232B),
+    heroCardBorder = Color(0xFF3A3220),
+    heroSubtitleColor = Color(0xFFA7B0BE),
+    splashGradientColors = listOf(Color(0xFF0A0D12), Color(0xFF131922), Color(0xFF0B0D10)),
+    keypadSurface = Color(0xFF181C24),
+    keypadBorder = Color(0xFF2D3542)
+)
+
+private val LightTerminoPalette = TerminoExtendedPalette(
+    heroGradientColors = listOf(Color(0xFF0B4654), Color(0xFF0E5A6A), Color(0xFF136D7E)),
+    heroAmbientGlow = Color(0xFF5EEAD4),
+    heroCardOverlay = Color(0xFF0A404D),
+    heroCardBorder = Color(0xFF2A8A9D),
+    heroSubtitleColor = Color(0xFFCCE7ED),
+    splashGradientColors = listOf(Color(0xFF093945), Color(0xFF0E5A6A), Color(0xFF147284)),
+    keypadSurface = Color(0xFFFFFFFF),
+    keypadBorder = Color(0xFFCBD8DC)
+)
+
+private val OceanTerminoPalette = TerminoExtendedPalette(
+    heroGradientColors = listOf(Color(0xFF0B2340), Color(0xFF0E2C52), Color(0xFF081A33)),
+    heroAmbientGlow = OceanCyanPrimary,
+    heroCardOverlay = Color(0xFF102847),
+    heroCardBorder = Color(0xFF265382),
+    heroSubtitleColor = Color(0xFF9EC5E8),
+    splashGradientColors = listOf(Color(0xFF050F1E), Color(0xFF0B2444), Color(0xFF07162C)),
+    keypadSurface = Color(0xFF0E1F38),
+    keypadBorder = Color(0xFF234572)
+)
+
+private val EmeraldTerminoPalette = TerminoExtendedPalette(
+    heroGradientColors = listOf(Color(0xFF09241B), Color(0xFF0D3326), Color(0xFF071A14)),
+    heroAmbientGlow = EmeraldMintPrimary,
+    heroCardOverlay = Color(0xFF0F2D23),
+    heroCardBorder = Color(0xFF245D49),
+    heroSubtitleColor = Color(0xFFA0D9C4),
+    splashGradientColors = listOf(Color(0xFF04100C), Color(0xFF0B291F), Color(0xFF061610)),
+    keypadSurface = Color(0xFF0D221B),
+    keypadBorder = Color(0xFF224F3F)
+)
+
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
+val LocalAppThemeMode = staticCompositionLocalOf { ThemeMode.DARK }
+val LocalTerminoExtendedPalette = staticCompositionLocalOf { DarkTerminoPalette }
 
 private val DarkColorScheme = darkColorScheme(
     primary = RichGoldDark,
@@ -53,6 +110,70 @@ private val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest = CharcoalSurfaceElevated,
     outline = CharcoalOutline,
     outlineVariant = CharcoalOutlineVariant,
+    error = SoftDeleteRedDark,
+    onError = OnSoftDeleteRedDark,
+    errorContainer = ErrorContainerDark,
+    onErrorContainer = OnErrorContainerDark
+)
+
+private val OceanColorScheme = darkColorScheme(
+    primary = OceanCyanPrimary,
+    onPrimary = OnOceanCyanPrimary,
+    primaryContainer = OceanCyanContainer,
+    onPrimaryContainer = OnOceanCyanContainer,
+    secondary = OceanTealSecondary,
+    onSecondary = OnOceanTealSecondary,
+    secondaryContainer = OceanTealContainer,
+    onSecondaryContainer = OnOceanTealContainer,
+    tertiary = OceanIndigoTertiary,
+    onTertiary = OnOceanIndigoTertiary,
+    tertiaryContainer = OceanIndigoContainer,
+    onTertiaryContainer = OnOceanIndigoContainer,
+    background = OceanBackground,
+    onBackground = OceanTextPrimary,
+    surface = OceanSurface,
+    onSurface = OceanTextPrimary,
+    surfaceVariant = OceanSurfaceElevated,
+    onSurfaceVariant = OceanTextSecondary,
+    surfaceContainerLowest = OceanBackground,
+    surfaceContainerLow = Color(0xFF091526),
+    surfaceContainer = OceanSurface,
+    surfaceContainerHigh = Color(0xFF10213A),
+    surfaceContainerHighest = OceanSurfaceElevated,
+    outline = OceanOutline,
+    outlineVariant = OceanOutlineVariant,
+    error = SoftDeleteRedDark,
+    onError = OnSoftDeleteRedDark,
+    errorContainer = ErrorContainerDark,
+    onErrorContainer = OnErrorContainerDark
+)
+
+private val EmeraldColorScheme = darkColorScheme(
+    primary = EmeraldMintPrimary,
+    onPrimary = OnEmeraldMintPrimary,
+    primaryContainer = EmeraldMintContainer,
+    onPrimaryContainer = OnEmeraldMintContainer,
+    secondary = EmeraldJadeSecondary,
+    onSecondary = OnEmeraldJadeSecondary,
+    secondaryContainer = EmeraldJadeContainer,
+    onSecondaryContainer = OnEmeraldJadeContainer,
+    tertiary = EmeraldAmberTertiary,
+    onTertiary = OnEmeraldAmberTertiary,
+    tertiaryContainer = EmeraldAmberContainer,
+    onTertiaryContainer = OnEmeraldAmberContainer,
+    background = EmeraldBackground,
+    onBackground = EmeraldTextPrimary,
+    surface = EmeraldSurface,
+    onSurface = EmeraldTextPrimary,
+    surfaceVariant = EmeraldSurfaceElevated,
+    onSurfaceVariant = EmeraldTextSecondary,
+    surfaceContainerLowest = EmeraldBackground,
+    surfaceContainerLow = Color(0xFF081712),
+    surfaceContainer = EmeraldSurface,
+    surfaceContainerHigh = Color(0xFF0F251D),
+    surfaceContainerHighest = EmeraldSurfaceElevated,
+    outline = EmeraldOutline,
+    outlineVariant = EmeraldOutlineVariant,
     error = SoftDeleteRedDark,
     onError = OnSoftDeleteRedDark,
     errorContainer = ErrorContainerDark,
@@ -100,10 +221,20 @@ fun ChartTahsiliTheme(
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val darkTheme = when (themeMode) {
-        ThemeMode.SYSTEM -> systemDark
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
+    val resolvedMode = when (themeMode) {
+        ThemeMode.SYSTEM -> if (systemDark) ThemeMode.DARK else ThemeMode.LIGHT
+        ThemeMode.LIGHT -> ThemeMode.LIGHT
+        ThemeMode.DARK -> ThemeMode.DARK
+        ThemeMode.OCEAN -> ThemeMode.OCEAN
+        ThemeMode.EMERALD -> ThemeMode.EMERALD
+    }
+    val darkTheme = resolvedMode != ThemeMode.LIGHT
+
+    val extendedPalette = when (resolvedMode) {
+        ThemeMode.LIGHT -> LightTerminoPalette
+        ThemeMode.OCEAN -> OceanTerminoPalette
+        ThemeMode.EMERALD -> EmeraldTerminoPalette
+        else -> DarkTerminoPalette
     }
 
     val colorScheme = when {
@@ -111,7 +242,9 @@ fun ChartTahsiliTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> DarkColorScheme
+        resolvedMode == ThemeMode.OCEAN -> OceanColorScheme
+        resolvedMode == ThemeMode.EMERALD -> EmeraldColorScheme
+        resolvedMode == ThemeMode.DARK -> DarkColorScheme
         else -> LightColorScheme
     }
 
@@ -135,7 +268,9 @@ fun ChartTahsiliTheme(
 
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Rtl,
-        LocalIsDarkTheme provides darkTheme
+        LocalIsDarkTheme provides darkTheme,
+        LocalAppThemeMode provides resolvedMode,
+        LocalTerminoExtendedPalette provides extendedPalette
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

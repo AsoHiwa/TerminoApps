@@ -80,10 +80,13 @@ import com.example.domain.calendar.DigitFormatter
 import com.example.domain.calendar.JalaliCalendar
 import com.example.domain.calendar.JalaliDate
 import com.example.domain.model.GoalStatus
+import com.example.domain.model.ThemeMode
 import com.example.ui.components.CreditDistributionBar
 import com.example.ui.components.GpaLevelBadge
 import com.example.ui.components.TermGpaTrendChart
+import com.example.ui.theme.LocalAppThemeMode
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalTerminoExtendedPalette
 import com.example.ui.theme.StatusPassedColor
 import com.example.ui.theme.gpaTierColor
 import com.example.ui.viewmodel.MainUiState
@@ -102,6 +105,8 @@ fun DashboardScreen(
     onNavigateToSmartCourseSelection: () -> Unit = {}
 ) {
     val isDark = LocalIsDarkTheme.current
+    val resolvedThemeMode = LocalAppThemeMode.current
+    val extendedPalette = LocalTerminoExtendedPalette.current
     val summary = state.dashboardSummary ?: return
     val usePersian = state.settings.usePersianDigits
     val profile = state.activeProfile
@@ -115,13 +120,9 @@ fun DashboardScreen(
         )
     }
 
-    val heroGradient = if (isDark) {
-        listOf(Color(0xFF0E131D), Color(0xFF181915), Color(0xFF281F09))
-    } else {
-        listOf(Color(0xFF06323D), Color(0xFF0E5A6A), Color(0xFF157689))
-    }
-    val heroGlowColor = if (isDark) Color(0x36F5B700) else Color(0x2E8BE9FD)
-    val heroSubtitleColor = if (isDark) Color(0xFFB7C0CE) else Color(0xFFD2ECF1)
+    val heroGradient = extendedPalette.heroGradientColors
+    val heroGlowColor = extendedPalette.heroAmbientGlow.copy(alpha = if (isDark) 0.24f else 0.20f)
+    val heroSubtitleColor = extendedPalette.heroSubtitleColor
     val heroGpaColor = if (isDark) MaterialTheme.colorScheme.primary else Color.White
     val heroPillBg = if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color(0x29FFFFFF)
     val heroPillBorder = if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else Color(0x66FFFFFF)
@@ -270,7 +271,7 @@ fun DashboardScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Surface(
-                                        color = if (isDark) Color(0xFF0E1116) else Color(0xFF062C35),
+                                        color = extendedPalette.heroCardOverlay,
                                         border = BorderStroke(1.dp, heroPillBorder),
                                         shape = RoundedCornerShape(10.dp)
                                     ) {
@@ -328,8 +329,8 @@ fun DashboardScreen(
 
                         // Frosted Bottom Strip: Term GPA / Passed Credits / Term Limit
                         Surface(
-                            color = if (isDark) Color(0x52090C12) else Color(0x28042129),
-                            border = BorderStroke(1.dp, if (isDark) Color(0x33F5B700) else Color(0x40FFFFFF)),
+                            color = extendedPalette.heroCardOverlay.copy(alpha = if (isDark) 0.72f else 0.45f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.28f else 0.35f)),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -747,14 +748,15 @@ fun DashboardScreen(
 
         // 5b. 3D Glassmorphic Smart Course Selection Shortcut Banner
         item {
-            val smartBannerGradient = if (isDark) {
-                listOf(
+            val smartBannerGradient = when (resolvedThemeMode) {
+                ThemeMode.OCEAN -> listOf(Color(0xFF0D223D), Color(0xFF102A4A), Color(0xFF0E3454))
+                ThemeMode.EMERALD -> listOf(Color(0xFF0B241B), Color(0xFF103025), Color(0xFF133B2C))
+                ThemeMode.DARK -> listOf(
                     Color(0xFF1A2438).copy(alpha = 0.95f),
                     Color(0xFF1E1F2A).copy(alpha = 0.92f),
                     Color(0xFF2B220F).copy(alpha = 0.90f)
                 )
-            } else {
-                listOf(
+                else -> listOf(
                     Color(0xFFE6F4F7),
                     Color(0xFFD6EEF3),
                     Color(0xFFF6EFE0)
@@ -796,7 +798,7 @@ fun DashboardScreen(
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        if (isDark) Color(0x33F5B700) else Color(0x280E7490),
+                                        extendedPalette.heroAmbientGlow.copy(alpha = if (isDark) 0.22f else 0.16f),
                                         Color.Transparent
                                     ),
                                     center = Offset(size.width * 0.88f, size.height * 0.25f),
