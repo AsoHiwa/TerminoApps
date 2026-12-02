@@ -120,9 +120,10 @@ class ExamCountdownWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
-            DpSize(110.dp, 90.dp),
-            DpSize(220.dp, 130.dp),
-            DpSize(310.dp, 185.dp)
+            DpSize(110.dp, 88.dp),
+            DpSize(200.dp, 48.dp),
+            DpSize(220.dp, 115.dp),
+            DpSize(290.dp, 175.dp)
         )
     )
 
@@ -195,19 +196,30 @@ private fun ExamCountdownWidgetContent(
 ) {
     val context = LocalContext.current
     val size = LocalSize.current
-    val isCompact = size.width < 205.dp || size.height < 110.dp
-    val isExpanded = size.width >= 290.dp && size.height >= 160.dp
+    val isStrip4x1 = size.width >= 195.dp && size.height < 90.dp
+    val isCompact = !isStrip4x1 && (size.width < 205.dp || size.height < 110.dp)
+    val isExpanded = size.width >= 275.dp && size.height >= 165.dp
 
-    val effectiveCount = if (isCompact) 1 else displayCount.coerceIn(1, 2)
+    val effectiveCount = if (isCompact || isStrip4x1) 1 else displayCount.coerceIn(1, 2)
     val (resolvedIndex, shownExams) = resolveExamPageWindow(payload.exams, pageIndex, effectiveCount)
     val fontScale = appearance.fontScale
     val bgBitmap = WidgetVisualRenderer.renderExamGlassBackground(
         opacityPercent = appearance.bgOpacityPercent,
+        widthPx = if (isStrip4x1) 760 else 640,
+        heightPx = if (isStrip4x1) 190 else 300,
         isDark = isDark
     )
     val showPager = payload.exams.size > 1
-    val outerPadH = if (isCompact) 8.dp else 12.dp
-    val outerPadV = if (isCompact) 7.dp else 10.dp
+    val outerPadH = when {
+        isStrip4x1 -> 10.dp
+        isCompact -> 8.dp
+        else -> 12.dp
+    }
+    val outerPadV = when {
+        isStrip4x1 -> 5.dp
+        isCompact -> 7.dp
+        else -> 10.dp
+    }
 
     Box(
         modifier = GlanceModifier
@@ -221,11 +233,26 @@ private fun ExamCountdownWidgetContent(
                 EmptyExamAuroraState(
                     context = context,
                     payload = payload,
-                    isCompact = isCompact,
+                    isCompact = isCompact || isStrip4x1,
+                    isStrip4x1 = isStrip4x1,
                     isDark = isDark,
                     fontScale = fontScale,
                     isSystemRtl = isSystemRtl,
                     appearance = appearance,
+                    configIntent = configIntent
+                )
+            }
+            isStrip4x1 -> {
+                Strip4x1ExamLayout(
+                    context = context,
+                    payload = payload,
+                    item = shownExams.first(),
+                    totalExams = payload.exams.size,
+                    showPager = showPager,
+                    showTime = showTime,
+                    appearance = appearance,
+                    isDark = isDark,
+                    isSystemRtl = isSystemRtl,
                     configIntent = configIntent
                 )
             }
@@ -304,7 +331,8 @@ private fun SingleExamAuroraHeroLayout(
     configIntent: Intent
 ) {
     val fontScale = appearance.fontScale
-    val heroArtSize = if (isExpanded) 118.dp else 88.dp
+    val heroArtSize = if (isExpanded) 114.dp else 78.dp
+    val heroColWidth = if (isExpanded) 118.dp else 82.dp
 
     val heroArtwork: @Composable (GlanceModifier) -> Unit = { mod ->
         Box(
@@ -349,10 +377,10 @@ private fun SingleExamAuroraHeroLayout(
             // RTL host: first child -> physical RIGHT; second child -> physical LEFT
             detailsSide(GlanceModifier.defaultWeight().fillMaxHeight())
             Spacer(modifier = GlanceModifier.width(4.dp))
-            heroArtwork(GlanceModifier.width(if (isExpanded) 122.dp else 90.dp))
+            heroArtwork(GlanceModifier.width(heroColWidth))
         } else {
             // LTR host: first child -> physical LEFT; second child -> physical RIGHT
-            heroArtwork(GlanceModifier.width(if (isExpanded) 122.dp else 90.dp))
+            heroArtwork(GlanceModifier.width(heroColWidth))
             Spacer(modifier = GlanceModifier.width(4.dp))
             detailsSide(GlanceModifier.defaultWeight().fillMaxHeight())
         }
@@ -379,10 +407,11 @@ private fun SingleExamAuroraRightZone(
     configIntent: Intent,
     modifier: GlanceModifier = GlanceModifier
 ) {
-    val ringSize = if (isExpanded) 82.dp else 64.dp
+    val ringSize = if (isExpanded) 90.dp else 72.dp
+    val ringInnerPad = if (isExpanded) 13.dp else 10.dp
     val ringBitmap = WidgetVisualRenderer.renderExamRingGlowBitmap(
         daysRemaining = item.daysRemaining,
-        px = 220,
+        px = 240,
         isDark = isDark
     )
     val daysMain = when (item.daysRemaining) {
@@ -403,9 +432,9 @@ private fun SingleExamAuroraRightZone(
     }
     val headlineColor = if (isDark) Color.White else Color(0xFF3B0764)
     val mainSp = if (item.daysRemaining <= 1L) {
-        ((if (isExpanded) 15f else 12.5f) * fontScale).coerceIn(11f, 19f)
+        ((if (isExpanded) 14.5f else 12f) * fontScale).coerceIn(10.5f, 18f)
     } else {
-        ((if (isExpanded) 30f else 24f) * fontScale).coerceIn(20f, 36f)
+        ((if (isExpanded) 27f else 21.5f) * fontScale).coerceIn(18f, 32f)
     }
 
     val ringNumBmp = WidgetVisualRenderer.renderFontTextBitmap(
@@ -415,7 +444,7 @@ private fun SingleExamAuroraRightZone(
         textSizeSp = mainSp,
         colorArgb = ringNumColor.toArgb(),
         isBold = true,
-        maxWidthDp = if (isExpanded) 68 else 54,
+        maxWidthDp = if (isExpanded) 60 else 48,
         centered = true
     )
     val headlineBmp = WidgetVisualRenderer.renderFontTextBitmap(
@@ -518,9 +547,10 @@ private fun SingleExamAuroraRightZone(
             }
 
             if (isSystemRtl) {
-                controlsBlock()
-                Spacer(modifier = GlanceModifier.defaultWeight())
+                // RTL host: first child -> physical RIGHT (reminder badge)
                 reminderBlock()
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                controlsBlock()
             } else {
                 controlsBlock()
                 Spacer(modifier = GlanceModifier.defaultWeight())
@@ -530,7 +560,7 @@ private fun SingleExamAuroraRightZone(
 
         Spacer(modifier = GlanceModifier.defaultWeight())
 
-        // Middle Hero Row: Bold "روز تا امتحان بعدی" beside huge glowing countdown ring with numeral inside
+        // Middle Hero Row: Bold "روز تا امتحان بعدی" beside glowing countdown ring with numeral inside
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -548,7 +578,10 @@ private fun SingleExamAuroraRightZone(
                     Image(
                         provider = ImageProvider(ringNumBmp),
                         contentDescription = daysMain,
-                        modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+                        modifier = GlanceModifier
+                            .padding(ringInnerPad)
+                            .wrapContentWidth()
+                            .wrapContentHeight()
                     )
                 }
             }
@@ -561,11 +594,11 @@ private fun SingleExamAuroraRightZone(
             }
 
             if (isSystemRtl) {
-                // Physical RIGHT: ring; beside it on physical LEFT: headline
-                Spacer(modifier = GlanceModifier.defaultWeight())
-                headlineComposable()
-                Spacer(modifier = GlanceModifier.width(8.dp))
+                // RTL host: first child -> physical RIGHT (ring); beside it on physical LEFT: headline
                 ringComposable()
+                Spacer(modifier = GlanceModifier.width(8.dp))
+                headlineComposable()
+                Spacer(modifier = GlanceModifier.defaultWeight())
             } else {
                 Spacer(modifier = GlanceModifier.defaultWeight())
                 headlineComposable()
@@ -640,6 +673,17 @@ private fun SingleExamAuroraRightZone(
             }
             val metaText = dateTimeParts.joinToString("  |  ")
 
+            val metaTextBmp = WidgetVisualRenderer.renderFontTextBitmap(
+                context = context,
+                text = metaText,
+                appFont = payload.selectedFont,
+                textSizeSp = ((if (isExpanded) 13.2f else 12.2f) * fontScale).coerceIn(11f, 16f),
+                colorArgb = (if (isDark) ExamTextWarm else Color(0xFF4A044E)).toArgb(),
+                isBold = true,
+                maxWidthDp = if (isExpanded) 172 else 140,
+                maxLines = 1
+            )
+
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -694,37 +738,27 @@ private fun SingleExamAuroraRightZone(
                             Image(
                                 provider = ImageProvider(R.drawable.ic_widget_clock),
                                 contentDescription = null,
-                                modifier = GlanceModifier.size(11.dp)
+                                modifier = GlanceModifier.size(13.dp)
                             )
                             Spacer(modifier = GlanceModifier.width(5.dp))
-                            Text(
-                                text = metaText,
-                                style = TextStyle(
-                                    color = ColorProvider(if (isDark) ExamTextWarm else Color(0xFF4A044E)),
-                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
-                                    fontWeight = FontWeight.Medium,
-                                    textAlign = physicalRightTextAlign()
-                                ),
-                                maxLines = 1,
-                                modifier = GlanceModifier.defaultWeight()
+                            Image(
+                                provider = ImageProvider(metaTextBmp),
+                                contentDescription = metaText,
+                                modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
                             )
+                            Spacer(modifier = GlanceModifier.defaultWeight())
                         } else {
-                            Text(
-                                text = metaText,
-                                style = TextStyle(
-                                    color = ColorProvider(if (isDark) ExamTextWarm else Color(0xFF4A044E)),
-                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
-                                    fontWeight = FontWeight.Medium,
-                                    textAlign = physicalRightTextAlign()
-                                ),
-                                maxLines = 1,
-                                modifier = GlanceModifier.defaultWeight()
+                            Spacer(modifier = GlanceModifier.defaultWeight())
+                            Image(
+                                provider = ImageProvider(metaTextBmp),
+                                contentDescription = metaText,
+                                modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
                             )
                             Spacer(modifier = GlanceModifier.width(5.dp))
                             Image(
                                 provider = ImageProvider(R.drawable.ic_widget_clock),
                                 contentDescription = null,
-                                modifier = GlanceModifier.size(11.dp)
+                                modifier = GlanceModifier.size(13.dp)
                             )
                         }
                     }
@@ -747,6 +781,184 @@ private fun SingleExamAuroraRightZone(
 }
 
 @Composable
+private fun Strip4x1ExamLayout(
+    context: Context,
+    payload: ExamWidgetPayload,
+    item: UpcomingExamWidgetItem,
+    totalExams: Int,
+    showPager: Boolean,
+    showTime: Boolean,
+    appearance: WidgetAppearancePrefs,
+    isDark: Boolean,
+    isSystemRtl: Boolean,
+    configIntent: Intent
+) {
+    val fontScale = appearance.fontScale
+    val ringBmp = WidgetVisualRenderer.renderExamRingGlowBitmap(item.daysRemaining, px = 170, isDark = isDark)
+    val daysMain = when (item.daysRemaining) {
+        0L -> "امروز"
+        1L -> "فردا"
+        else -> DigitFormatter.formatNumber(item.daysRemaining.toInt(), payload.usePersianDigits)
+    }
+    val numSp = if (item.daysRemaining <= 1L) {
+        (9.5f * fontScale).coerceIn(9f, 13f)
+    } else {
+        (14.5f * fontScale).coerceIn(13f, 18.5f)
+    }
+    val numColor = when {
+        item.urgency == ExamUrgency.TODAY || item.urgency == ExamUrgency.TOMORROW ->
+            if (isDark) Color(0xFFFDE047) else Color(0xFFBE123C)
+        isDark -> Color.White
+        else -> Color(0xFF4A044E)
+    }
+    val numBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = daysMain,
+        appFont = payload.selectedFont,
+        textSizeSp = numSp,
+        colorArgb = numColor.toArgb(),
+        isBold = true,
+        maxWidthDp = 34,
+        centered = true
+    )
+    val courseBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = item.courseName,
+        appFont = payload.selectedFont,
+        textSizeSp = (13.2f * fontScale).coerceIn(11.5f, 16.5f),
+        colorArgb = (if (isDark) Color.White else Color(0xFF1E1B4B)).toArgb(),
+        isBold = true,
+        maxWidthDp = 170
+    )
+    val dateTimeText = if (showTime) "${item.jalaliNumericDateText}  •  ${item.timeText}" else item.jalaliNumericDateText
+    val dateTimeBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = dateTimeText,
+        appFont = payload.selectedFont,
+        textSizeSp = (12.2f * fontScale).coerceIn(11f, 15.5f),
+        colorArgb = (if (isDark) ExamTextGold else Color(0xFF9A3412)).toArgb(),
+        isBold = true,
+        maxWidthDp = 165
+    )
+    val circleBtnBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        accentColorArgb = if (isDark) 0xFFFDBA74.toInt() else 0xFFEA580C.toInt()
+    )
+
+    val actionButtons: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = GlanceModifier
+                    .size(24.dp)
+                    .background(ImageProvider(circleBtnBg))
+                    .clickable(actionStartIntentActivity(configIntent)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_settings),
+                    contentDescription = "تنظیمات ویجت",
+                    modifier = GlanceModifier.size(12.dp)
+                )
+            }
+            Spacer(modifier = GlanceModifier.width(4.dp))
+            if (showPager) {
+                Box(
+                    modifier = GlanceModifier
+                        .size(24.dp)
+                        .background(ImageProvider(circleBtnBg))
+                        .clickable(
+                            actionRunCallback<StepExamPageAction>(
+                                actionParametersOf(PARAM_TOTAL_EXAMS to totalExams, PARAM_PAGE_STEP to 1)
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_widget_chevron_left),
+                        contentDescription = "امتحان بعدی",
+                        modifier = GlanceModifier.size(12.dp)
+                    )
+                }
+            } else {
+                Box(
+                    modifier = GlanceModifier
+                        .size(24.dp)
+                        .background(ImageProvider(circleBtnBg))
+                        .clickable(actionRunCallback<RefreshExamWidgetAction>()),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_widget_refresh),
+                        contentDescription = "به‌روزرسانی",
+                        modifier = GlanceModifier.size(12.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    val ringBox: @Composable () -> Unit = {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = GlanceModifier.size(46.dp)
+        ) {
+            Image(provider = ImageProvider(ringBmp), contentDescription = null, modifier = GlanceModifier.fillMaxSize())
+            Image(
+                provider = ImageProvider(numBmp),
+                contentDescription = daysMain,
+                modifier = GlanceModifier.padding(7.dp).wrapContentWidth().wrapContentHeight()
+            )
+        }
+    }
+
+    val centerInfo: @Composable (GlanceModifier) -> Unit = { mod ->
+        Column(
+            modifier = mod,
+            horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                provider = ImageProvider(courseBmp),
+                contentDescription = item.courseName,
+                modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+            )
+            Spacer(modifier = GlanceModifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isSystemRtl) {
+                    Image(provider = ImageProvider(R.drawable.ic_widget_clock), contentDescription = null, modifier = GlanceModifier.size(12.dp))
+                    Spacer(modifier = GlanceModifier.width(4.dp))
+                    Image(provider = ImageProvider(dateTimeBmp), contentDescription = dateTimeText, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                } else {
+                    Image(provider = ImageProvider(dateTimeBmp), contentDescription = dateTimeText, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                    Spacer(modifier = GlanceModifier.width(4.dp))
+                    Image(provider = ImageProvider(R.drawable.ic_widget_clock), contentDescription = null, modifier = GlanceModifier.size(12.dp))
+                }
+            }
+        }
+    }
+
+    Row(
+        modifier = GlanceModifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isSystemRtl) {
+            ringBox()
+            Spacer(modifier = GlanceModifier.width(8.dp))
+            centerInfo(GlanceModifier.defaultWeight())
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            actionButtons()
+        } else {
+            actionButtons()
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            centerInfo(GlanceModifier.defaultWeight())
+            Spacer(modifier = GlanceModifier.width(8.dp))
+            ringBox()
+        }
+    }
+}
+
+@Composable
 private fun CompactSingleExamLayout(
     context: Context,
     payload: ExamWidgetPayload,
@@ -760,7 +972,7 @@ private fun CompactSingleExamLayout(
     configIntent: Intent
 ) {
     val fontScale = appearance.fontScale
-    val ringBmp = WidgetVisualRenderer.renderExamRingGlowBitmap(item.daysRemaining, px = 156, isDark = isDark)
+    val ringBmp = WidgetVisualRenderer.renderExamRingGlowBitmap(item.daysRemaining, px = 176, isDark = isDark)
     val daysMain = when (item.daysRemaining) {
         0L -> "امروز"
         1L -> "فردا"
@@ -770,20 +982,30 @@ private fun CompactSingleExamLayout(
         context = context,
         text = daysMain,
         appFont = payload.selectedFont,
-        textSizeSp = (if (item.daysRemaining <= 1L) 11f else 17f) * fontScale,
+        textSizeSp = (if (item.daysRemaining <= 1L) 10f else 15.5f) * fontScale,
         colorArgb = (if (isDark) Color.White else Color(0xFF4A044E)).toArgb(),
         isBold = true,
-        maxWidthDp = 44,
+        maxWidthDp = 36,
         centered = true
     )
     val courseBmp = WidgetVisualRenderer.renderFontTextBitmap(
         context = context,
         text = item.courseName,
         appFont = payload.selectedFont,
-        textSizeSp = (11.5f * fontScale).coerceIn(10f, 15f),
+        textSizeSp = (12f * fontScale).coerceIn(10.5f, 15.5f),
         colorArgb = (if (isDark) Color.White else Color(0xFF1E1B4B)).toArgb(),
         isBold = true,
-        maxWidthDp = 110
+        maxWidthDp = 115
+    )
+    val dateTimeText = if (showTime) "${item.jalaliNumericDateText} • ${item.timeText}" else item.jalaliNumericDateText
+    val dateTimeBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = dateTimeText,
+        appFont = payload.selectedFont,
+        textSizeSp = (11.5f * fontScale).coerceIn(10f, 14.5f),
+        colorArgb = (if (isDark) ExamTextGold else Color(0xFF9A3412)).toArgb(),
+        isBold = true,
+        maxWidthDp = 115
     )
     val circleBtnBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(appearance.bgOpacityPercent, isDark)
 
@@ -833,7 +1055,7 @@ private fun CompactSingleExamLayout(
                 text = "امتحان بعدی",
                 style = TextStyle(
                     color = ColorProvider(if (isDark) ExamTextWarm else Color(0xFF4A044E)),
-                    fontSize = (10f * fontScale).coerceIn(9f, 13f).sp,
+                    fontSize = (10.5f * fontScale).coerceIn(9.5f, 13.5f).sp,
                     fontWeight = FontWeight.Bold
                 ),
                 maxLines = 1
@@ -847,9 +1069,16 @@ private fun CompactSingleExamLayout(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val ringBox: @Composable () -> Unit = {
-                Box(contentAlignment = Alignment.Center, modifier = GlanceModifier.size(46.dp)) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = GlanceModifier.size(50.dp)
+                ) {
                     Image(provider = ImageProvider(ringBmp), contentDescription = null, modifier = GlanceModifier.fillMaxSize())
-                    Image(provider = ImageProvider(numBmp), contentDescription = daysMain, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                    Image(
+                        provider = ImageProvider(numBmp),
+                        contentDescription = daysMain,
+                        modifier = GlanceModifier.padding(7.dp).wrapContentWidth().wrapContentHeight()
+                    )
                 }
             }
             val metaCol: @Composable (GlanceModifier) -> Unit = { mod ->
@@ -858,25 +1087,18 @@ private fun CompactSingleExamLayout(
                     horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl)
                 ) {
                     Image(provider = ImageProvider(courseBmp), contentDescription = item.courseName, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
-                    Text(
-                        text = if (showTime) "${item.jalaliNumericDateText} • ${item.timeText}" else item.jalaliNumericDateText,
-                        style = TextStyle(
-                            color = ColorProvider(if (isDark) ExamTextGold else Color(0xFF9A3412)),
-                            fontSize = (9f * fontScale).coerceIn(8f, 12f).sp,
-                            textAlign = physicalRightTextAlign()
-                        ),
-                        maxLines = 1
-                    )
+                    Spacer(modifier = GlanceModifier.height(2.dp))
+                    Image(provider = ImageProvider(dateTimeBmp), contentDescription = dateTimeText, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
                 }
             }
             if (isSystemRtl) {
-                metaCol(GlanceModifier.defaultWeight())
-                Spacer(modifier = GlanceModifier.width(6.dp))
                 ringBox()
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                metaCol(GlanceModifier.defaultWeight())
             } else {
-                ringBox()
-                Spacer(modifier = GlanceModifier.width(6.dp))
                 metaCol(GlanceModifier.defaultWeight())
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                ringBox()
             }
         }
     }
@@ -1097,7 +1319,7 @@ private fun MultiExamAuroraRow(
         isPrimary = isPrimary,
         isDark = isDark
     )
-    val ringBmp = WidgetVisualRenderer.renderExamRingGlowBitmap(item.daysRemaining, px = 140, isDark = isDark)
+    val ringBmp = WidgetVisualRenderer.renderExamRingGlowBitmap(item.daysRemaining, px = 160, isDark = isDark)
     val daysNumText = when (item.daysRemaining) {
         0L -> "۰"
         else -> DigitFormatter.formatNumber(item.daysRemaining.toInt(), usePersianDigits)
@@ -1106,10 +1328,10 @@ private fun MultiExamAuroraRow(
         context = context,
         text = daysNumText,
         appFont = selectedFont,
-        textSizeSp = (13.5f * fontScale).coerceIn(11f, 17f),
+        textSizeSp = (12.5f * fontScale).coerceIn(10.5f, 16f),
         colorArgb = (if (isDark) Color.White else Color(0xFF4A044E)).toArgb(),
         isBold = true,
-        maxWidthDp = 36,
+        maxWidthDp = 30,
         centered = true
     )
 
@@ -1144,9 +1366,18 @@ private fun MultiExamAuroraRow(
         context = context,
         text = item.courseName,
         appFont = selectedFont,
-        textSizeSp = (12f * fontScale).coerceIn(10f, 15.5f),
+        textSizeSp = (12.5f * fontScale).coerceIn(10.5f, 15.5f),
         colorArgb = titleColor.toArgb(),
         isBold = true,
+        maxWidthDp = 165
+    )
+    val metaBmp = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = metaLine,
+        appFont = selectedFont,
+        textSizeSp = (11.5f * fontScale).coerceIn(10.5f, 14.5f),
+        colorArgb = subColor.toArgb(),
+        isBold = false,
         maxWidthDp = 165
     )
 
@@ -1157,9 +1388,16 @@ private fun MultiExamAuroraRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         val ringView: @Composable () -> Unit = {
-            Box(contentAlignment = Alignment.Center, modifier = GlanceModifier.size(38.dp)) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = GlanceModifier.size(42.dp)
+            ) {
                 Image(provider = ImageProvider(ringBmp), contentDescription = null, modifier = GlanceModifier.fillMaxSize())
-                Image(provider = ImageProvider(ringNumBmp), contentDescription = daysNumText, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                Image(
+                    provider = ImageProvider(ringNumBmp),
+                    contentDescription = daysNumText,
+                    modifier = GlanceModifier.padding(6.dp).wrapContentWidth().wrapContentHeight()
+                )
             }
         }
         val textCol: @Composable (GlanceModifier) -> Unit = { colMod ->
@@ -1168,17 +1406,8 @@ private fun MultiExamAuroraRow(
                 horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl)
             ) {
                 Image(provider = ImageProvider(titleBmp), contentDescription = item.courseName, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
-                Spacer(modifier = GlanceModifier.height(1.dp))
-                Text(
-                    text = metaLine,
-                    style = TextStyle(
-                        color = ColorProvider(subColor),
-                        fontSize = (9f * fontScale).coerceIn(8f, 12.5f).sp,
-                        textAlign = physicalRightTextAlign()
-                    ),
-                    maxLines = 1,
-                    modifier = GlanceModifier.fillMaxWidth()
-                )
+                Spacer(modifier = GlanceModifier.height(2.dp))
+                Image(provider = ImageProvider(metaBmp), contentDescription = metaLine, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
             }
         }
         val badgeView: @Composable () -> Unit = {
@@ -1222,6 +1451,7 @@ private fun EmptyExamAuroraState(
     context: Context,
     payload: ExamWidgetPayload,
     isCompact: Boolean,
+    isStrip4x1: Boolean = false,
     isDark: Boolean,
     fontScale: Float,
     isSystemRtl: Boolean,
@@ -1241,6 +1471,40 @@ private fun EmptyExamAuroraState(
         isBold = true,
         maxWidthDp = 175
     )
+
+    if (isStrip4x1) {
+        Row(
+            modifier = GlanceModifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .size(24.dp)
+                    .background(ImageProvider(circleBtnBg))
+                    .clickable(actionStartIntentActivity(configIntent)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(provider = ImageProvider(R.drawable.ic_widget_settings), contentDescription = "تنظیمات ویجت", modifier = GlanceModifier.size(12.dp))
+            }
+            Spacer(modifier = GlanceModifier.width(8.dp))
+            Column(
+                modifier = GlanceModifier.defaultWeight(),
+                horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl)
+            ) {
+                Image(provider = ImageProvider(bmp), contentDescription = title, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                Text(
+                    text = "برای ثبت تاریخ امتحان وارد ترمینو شوید",
+                    style = TextStyle(
+                        color = ColorProvider(subColor),
+                        fontSize = (10.5f * fontScale).coerceIn(9.5f, 13f).sp,
+                        textAlign = physicalRightTextAlign()
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
+        return
+    }
 
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Row(
@@ -1281,7 +1545,7 @@ private fun EmptyExamAuroraState(
                         text = "برای ثبت تاریخ امتحان وارد ترمینو شوید",
                         style = TextStyle(
                             color = ColorProvider(subColor),
-                            fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                            fontSize = (10.5f * fontScale).coerceIn(9.5f, 13.5f).sp,
                             textAlign = physicalRightTextAlign()
                         ),
                         maxLines = 2

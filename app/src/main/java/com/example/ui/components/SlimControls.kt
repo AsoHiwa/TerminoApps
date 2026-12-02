@@ -3,13 +3,17 @@ package com.example.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -224,7 +229,7 @@ fun TerminoAddActionButton(
 }
 
 /**
- * Unified, subtle circular-square Edit icon button with >= 48dp accessible hit target.
+ * Unified, frameless Edit icon button with >= 48dp accessible hit target and smooth hover/press states.
  */
 @Composable
 fun TerminoEditButton(
@@ -232,34 +237,65 @@ fun TerminoEditButton(
     contentDescription: String,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.90f
+            isHovered -> 1.07f
+            else -> 1.0f
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMedium, dampingRatio = 0.75f),
+        label = "edit_btn_scale"
+    )
+    val bgAlpha by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.18f
+            isHovered -> 0.12f
+            else -> 0.06f
+        },
+        animationSpec = tween(150),
+        label = "edit_btn_bg_alpha"
+    )
+    val iconTint = MaterialTheme.colorScheme.primary.copy(
+        alpha = if (isPressed || isHovered) 1.0f else 0.90f
+    )
+
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .scale(scale)
+            .clip(CircleShape)
+            .hoverable(interactionSource = interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = false, radius = 21.dp),
+                role = Role.Button,
+                onClick = onClick
+            )
             .padding(4.dp),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.11f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.size(34.dp)
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = bgAlpha)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.Edit,
-                    contentDescription = contentDescription,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(17.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Rounded.Edit,
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
 
 /**
- * Unified, soft muted Crimson Delete icon button with >= 48dp accessible hit target.
+ * Unified, frameless soft warning Delete icon button with >= 48dp accessible hit target and smooth hover/press states.
  */
 @Composable
 fun TerminoDeleteButton(
@@ -267,29 +303,62 @@ fun TerminoDeleteButton(
     contentDescription: String,
     modifier: Modifier = Modifier
 ) {
-    val deleteTint = MaterialTheme.colorScheme.error
+    val deleteColor = MaterialTheme.colorScheme.error
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.90f
+            isHovered -> 1.07f
+            else -> 1.0f
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMedium, dampingRatio = 0.75f),
+        label = "delete_btn_scale"
+    )
+    val bgAlpha by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.18f
+            isHovered -> 0.11f
+            else -> 0.05f
+        },
+        animationSpec = tween(150),
+        label = "delete_btn_bg_alpha"
+    )
+    val iconAlpha by animateFloatAsState(
+        targetValue = if (isPressed || isHovered) 1.0f else 0.84f,
+        animationSpec = tween(150),
+        label = "delete_btn_icon_alpha"
+    )
+
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .scale(scale)
+            .clip(CircleShape)
+            .hoverable(interactionSource = interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = false, radius = 21.dp),
+                role = Role.Button,
+                onClick = onClick
+            )
             .padding(4.dp),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
-            color = deleteTint.copy(alpha = 0.11f),
-            border = BorderStroke(1.dp, deleteTint.copy(alpha = 0.30f)),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.size(34.dp)
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(deleteColor.copy(alpha = bgAlpha)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = contentDescription,
-                    tint = deleteTint,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Rounded.DeleteOutline,
+                contentDescription = contentDescription,
+                tint = deleteColor.copy(alpha = iconAlpha),
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

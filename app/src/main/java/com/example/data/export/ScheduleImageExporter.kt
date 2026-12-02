@@ -776,11 +776,14 @@ class ScheduleImageExporter @Inject constructor(
     private fun resolveTypeface(selectedFont: AppFont): Typeface {
         val fontRes = when (selectedFont) {
             AppFont.VAZIRMATN -> R.font.vazirmatn_regular
-            AppFont.IBM_PLEX -> R.font.ibm_plex_sans_arabic_regular
-            AppFont.BALOO -> R.font.baloo_bhaijaan_2
-            AppFont.LALEZAR -> R.font.lalezar_regular
+            AppFont.IRAN_SANS -> R.font.iranans
+            AppFont.AVINY -> R.font.aviny
+            AppFont.KOODK -> R.font.koodk
+            AppFont.MANELI -> R.font.maneli
         }
-        return runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull() ?: Typeface.DEFAULT
+        return runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull()
+            ?: runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn_regular) }.getOrNull()
+            ?: Typeface.DEFAULT
     }
 
     private fun makePaint(typeface: Typeface, size: Float, color: Int, bold: Boolean = false): TextPaint {

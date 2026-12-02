@@ -55,13 +55,8 @@ class SettingsDataStore @Inject constructor(
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
-        val themeStr = prefs[Keys.THEME_MODE] ?: ThemeMode.DARK.name
-        val theme = runCatching { ThemeMode.valueOf(themeStr) }.getOrDefault(ThemeMode.DARK)
-        val fontStr = prefs[Keys.SELECTED_FONT] ?: AppFont.VAZIRMATN.name
-        val font = when (fontStr) {
-            "SAHEL", "SHABNAM" -> AppFont.VAZIRMATN
-            else -> runCatching { AppFont.valueOf(fontStr) }.getOrDefault(AppFont.VAZIRMATN)
-        }
+        val theme = ThemeMode.fromStoredName(prefs[Keys.THEME_MODE])
+        val font = AppFont.fromStoredName(prefs[Keys.SELECTED_FONT])
         val hasHashedPin = !prefs[Keys.APP_LOCK_PIN_HASH].isNullOrBlank() &&
             !prefs[Keys.APP_LOCK_PIN_SALT].isNullOrBlank()
         val legacyPin = prefs[Keys.LEGACY_APP_LOCK_PIN]?.takeIf { it.isNotEmpty() }

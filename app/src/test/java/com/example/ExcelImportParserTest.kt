@@ -145,6 +145,20 @@ class ExcelImportParserTest {
         val defaults = AppSettings()
         assertEquals(ThemeMode.DARK, defaults.themeMode)
         assertEquals(AppFont.VAZIRMATN, defaults.selectedFont)
-        assertEquals(4, AppFont.entries.size)
+        assertEquals(5, AppFont.entries.size)
+        assertEquals(
+            listOf("VAZIRMATN", "IRAN_SANS", "AVINY", "KOODK", "MANELI"),
+            AppFont.entries.map { it.name }
+        )
+        assertEquals(AppFont.IRAN_SANS, AppFont.fromStoredName("iranans"))
+        assertEquals(AppFont.IRAN_SANS, AppFont.fromStoredName("IRAN_SANS"))
+        assertEquals(AppFont.AVINY, AppFont.fromStoredName("Aviny"))
+        assertEquals(AppFont.KOODK, AppFont.fromStoredName("BKoodkBd"))
+        assertEquals(AppFont.MANELI, AppFont.fromStoredName("maneli"))
+        assertEquals(AppFont.VAZIRMATN, AppFont.fromStoredName("SAHEL"))
+        assertEquals(AppFont.VAZIRMATN, AppFont.fromStoredName("SHABNAM"))
+        assertEquals(AppFont.VAZIRMATN, AppFont.fromStoredName("IBM_PLEX"))
+        assertEquals(AppFont.VAZIRMATN, AppFont.fromStoredName("BALOO"))
+        assertEquals(AppFont.VAZIRMATN, AppFont.fromStoredName("LALEZAR"))
     }
 }

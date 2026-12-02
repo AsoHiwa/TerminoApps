@@ -69,15 +69,15 @@ private val OceanTerminoPalette = TerminoExtendedPalette(
     keypadBorder = Color(0xFF234572)
 )
 
-private val EmeraldTerminoPalette = TerminoExtendedPalette(
-    heroGradientColors = listOf(Color(0xFF09241B), Color(0xFF0D3326), Color(0xFF071A14)),
-    heroAmbientGlow = EmeraldMintPrimary,
-    heroCardOverlay = Color(0xFF0F2D23),
-    heroCardBorder = Color(0xFF245D49),
-    heroSubtitleColor = Color(0xFFA0D9C4),
-    splashGradientColors = listOf(Color(0xFF04100C), Color(0xFF0B291F), Color(0xFF061610)),
-    keypadSurface = Color(0xFF0D221B),
-    keypadBorder = Color(0xFF224F3F)
+private val CreamyTerminoPalette = TerminoExtendedPalette(
+    heroGradientColors = listOf(Color(0xFF6B3E2E), Color(0xFF84503C), Color(0xFF532C20)),
+    heroAmbientGlow = CreamyCrimsonPrimary,
+    heroCardOverlay = Color(0xFF7A4836),
+    heroCardBorder = Color(0xFFC99D80),
+    heroSubtitleColor = Color(0xFFF4E2D3),
+    splashGradientColors = listOf(Color(0xFF532C20), Color(0xFF784634), Color(0xFF8B5E42)),
+    keypadSurface = CreamySurface,
+    keypadBorder = CreamyOutline
 )
 
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
@@ -148,36 +148,36 @@ private val OceanColorScheme = darkColorScheme(
     onErrorContainer = OnErrorContainerDark
 )
 
-private val EmeraldColorScheme = darkColorScheme(
-    primary = EmeraldMintPrimary,
-    onPrimary = OnEmeraldMintPrimary,
-    primaryContainer = EmeraldMintContainer,
-    onPrimaryContainer = OnEmeraldMintContainer,
-    secondary = EmeraldJadeSecondary,
-    onSecondary = OnEmeraldJadeSecondary,
-    secondaryContainer = EmeraldJadeContainer,
-    onSecondaryContainer = OnEmeraldJadeContainer,
-    tertiary = EmeraldAmberTertiary,
-    onTertiary = OnEmeraldAmberTertiary,
-    tertiaryContainer = EmeraldAmberContainer,
-    onTertiaryContainer = OnEmeraldAmberContainer,
-    background = EmeraldBackground,
-    onBackground = EmeraldTextPrimary,
-    surface = EmeraldSurface,
-    onSurface = EmeraldTextPrimary,
-    surfaceVariant = EmeraldSurfaceElevated,
-    onSurfaceVariant = EmeraldTextSecondary,
-    surfaceContainerLowest = EmeraldBackground,
-    surfaceContainerLow = Color(0xFF081712),
-    surfaceContainer = EmeraldSurface,
-    surfaceContainerHigh = Color(0xFF0F251D),
-    surfaceContainerHighest = EmeraldSurfaceElevated,
-    outline = EmeraldOutline,
-    outlineVariant = EmeraldOutlineVariant,
-    error = SoftDeleteRedDark,
-    onError = OnSoftDeleteRedDark,
-    errorContainer = ErrorContainerDark,
-    onErrorContainer = OnErrorContainerDark
+private val CreamyColorScheme = lightColorScheme(
+    primary = CreamyCrimsonPrimary,
+    onPrimary = OnCreamyCrimsonPrimary,
+    primaryContainer = CreamyCrimsonContainer,
+    onPrimaryContainer = OnCreamyCrimsonContainer,
+    secondary = CreamyNescafeSecondary,
+    onSecondary = OnCreamyNescafeSecondary,
+    secondaryContainer = CreamyNescafeContainer,
+    onSecondaryContainer = OnCreamyNescafeContainer,
+    tertiary = CreamyCaramelTertiary,
+    onTertiary = OnCreamyCaramelTertiary,
+    tertiaryContainer = CreamyCaramelContainer,
+    onTertiaryContainer = OnCreamyCaramelContainer,
+    background = CreamyBackground,
+    onBackground = CreamyTextPrimary,
+    surface = CreamySurface,
+    onSurface = CreamyTextPrimary,
+    surfaceVariant = CreamySurfaceElevated,
+    onSurfaceVariant = CreamyTextSecondary,
+    surfaceContainerLowest = CreamySurface,
+    surfaceContainerLow = CreamySurfaceLow,
+    surfaceContainer = CreamySurface,
+    surfaceContainerHigh = CreamySurfaceHigh,
+    surfaceContainerHighest = CreamySurfaceElevated,
+    outline = CreamyOutline,
+    outlineVariant = CreamyOutlineVariant,
+    error = CreamyErrorRed,
+    onError = OnCreamyErrorRed,
+    errorContainer = CreamyErrorContainer,
+    onErrorContainer = OnCreamyErrorContainer
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -226,14 +226,14 @@ fun ChartTahsiliTheme(
         ThemeMode.LIGHT -> ThemeMode.LIGHT
         ThemeMode.DARK -> ThemeMode.DARK
         ThemeMode.OCEAN -> ThemeMode.OCEAN
-        ThemeMode.EMERALD -> ThemeMode.EMERALD
+        ThemeMode.CREAMY -> ThemeMode.CREAMY
     }
-    val darkTheme = resolvedMode != ThemeMode.LIGHT
+    val darkTheme = resolvedMode == ThemeMode.DARK || resolvedMode == ThemeMode.OCEAN
 
     val extendedPalette = when (resolvedMode) {
         ThemeMode.LIGHT -> LightTerminoPalette
         ThemeMode.OCEAN -> OceanTerminoPalette
-        ThemeMode.EMERALD -> EmeraldTerminoPalette
+        ThemeMode.CREAMY -> CreamyTerminoPalette
         else -> DarkTerminoPalette
     }
 
@@ -243,7 +243,7 @@ fun ChartTahsiliTheme(
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         resolvedMode == ThemeMode.OCEAN -> OceanColorScheme
-        resolvedMode == ThemeMode.EMERALD -> EmeraldColorScheme
+        resolvedMode == ThemeMode.CREAMY -> CreamyColorScheme
         resolvedMode == ThemeMode.DARK -> DarkColorScheme
         else -> LightColorScheme
     }

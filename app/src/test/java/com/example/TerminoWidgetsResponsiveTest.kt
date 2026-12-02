@@ -21,8 +21,15 @@ import com.example.domain.model.StudentProfile
 import com.example.domain.model.TermInfo
 import com.example.domain.model.TermType
 import com.example.domain.model.WeekParity
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.core.content.res.ResourcesCompat
+import androidx.glance.appwidget.SizeMode
+import com.example.widget.AcademicProgressWidget
 import com.example.widget.AcademicProgressWidgetConfigureScreen
+import com.example.widget.ExamCountdownWidget
 import com.example.widget.ExamWidgetConfigureScreen
+import com.example.widget.UpcomingClassWidget
 import com.example.widget.UpcomingClassWidgetConfigureScreen
 import com.example.widget.WidgetAppearancePrefs
 import com.example.widget.WidgetDataLoader
@@ -82,35 +89,36 @@ class TerminoWidgetsResponsiveTest {
         assertTrue(examLight.width > 0 && classLight.width > 0 && progDark.width > 0 && progLight.width > 0)
 
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val fontBmp = WidgetVisualRenderer.renderFontTextBitmap(
-            context = context,
-            text = "امتحان بعدی • ترمینو",
-            appFont = AppFont.VAZIRMATN,
-            textSizeSp = 13f,
-            colorArgb = android.graphics.Color.WHITE,
-            isBold = true
+        val fontResIds = listOf(
+            R.font.vazirmatn_regular,
+            R.font.iranans,
+            R.font.aviny,
+            R.font.koodk,
+            R.font.maneli
         )
-        val balooBmp = WidgetVisualRenderer.renderFontTextBitmap(
-            context = context,
-            text = "ریاضی پیشرفته",
-            appFont = AppFont.BALOO,
-            textSizeSp = 14f,
-            colorArgb = android.graphics.Color.WHITE,
-            isBold = true
-        )
-        val lalezarBmp = WidgetVisualRenderer.renderFontTextBitmap(
-            context = context,
-            text = "کلاس‌های پیش‌رو",
-            appFont = AppFont.LALEZAR,
-            textSizeSp = 15f,
-            colorArgb = android.graphics.Color.WHITE,
-            isBold = false
-        )
-        assertTrue(fontBmp.width > 8 && fontBmp.height > 4)
-        assertTrue(balooBmp.width > 8 && lalezarBmp.width > 8)
-        assertEquals(context.resources.displayMetrics.densityDpi, fontBmp.density)
+        fontResIds.forEach { resId ->
+            assertNotNull("Font resource $resId must load", ResourcesCompat.getFont(context, resId))
+        }
 
-        val examGlowRing = WidgetVisualRenderer.renderExamRingGlowBitmap(daysRemaining = 5L, px = 180, isDark = true)
+        val fontBitmaps = AppFont.entries.map { font ->
+            WidgetVisualRenderer.renderFontTextBitmap(
+                context = context,
+                text = "۱۴۰۵/۱۰/۱۹ • ۰۹:۰۰ – ۱۰:۳۰",
+                appFont = font,
+                textSizeSp = 13f,
+                colorArgb = android.graphics.Color.WHITE,
+                isBold = font != AppFont.AVINY
+            )
+        }
+        fontBitmaps.forEach { bmp ->
+            assertTrue(bmp.width > 8 && bmp.height > 4)
+            assertEquals(context.resources.displayMetrics.densityDpi, bmp.density)
+        }
+
+        val examGlowRing0 = WidgetVisualRenderer.renderExamRingGlowBitmap(daysRemaining = 0L, px = 180, isDark = true)
+        val examGlowRing1 = WidgetVisualRenderer.renderExamRingGlowBitmap(daysRemaining = 1L, px = 180, isDark = false)
+        val examGlowRing5 = WidgetVisualRenderer.renderExamRingGlowBitmap(daysRemaining = 5L, px = 180, isDark = true)
+        val examGlowRing30 = WidgetVisualRenderer.renderExamRingGlowBitmap(daysRemaining = 30L, px = 180, isDark = true)
         val pillBmp = WidgetVisualRenderer.renderAuroraPillBitmap(opacityPercent = 88, isDark = true, dotColorArgb = 0xFF22C55E.toInt())
         val circleBtnBmp = WidgetVisualRenderer.renderCircleGlassButtonBitmap(opacityPercent = 88, isDark = true)
         val timelineBmp = WidgetVisualRenderer.renderClassTimelineNodeBitmap(0xFF22D3EE.toInt(), isFirst = true, isLast = false)
@@ -120,9 +128,29 @@ class TerminoWidgetsResponsiveTest {
         val checkBmp = WidgetVisualRenderer.renderCheckCircleBadgeBitmap()
         val thickBarBmp = WidgetVisualRenderer.renderThickGradientProgressBarBitmap(fraction = 0.75f, isDark = true)
 
-        assertTrue(examGlowRing.width == 180 && pillBmp.width > 0 && circleBtnBmp.width > 0)
+        assertTrue(
+            examGlowRing0.width == 180 &&
+                examGlowRing1.width == 180 &&
+                examGlowRing5.width == 180 &&
+                examGlowRing30.width == 180
+        )
+        assertTrue(pillBmp.width > 0 && circleBtnBmp.width > 0)
         assertTrue(timelineBmp.height > 0 && activeRowBmp.width > 0 && termGlowCard.width > 0)
         assertTrue(miniBarBmp.width > 0 && checkBmp.width > 0 && thickBarBmp.width > 0)
+
+        // All 3 widgets must expose a responsive 4x1 strip bucket (width >= 195dp, height < 90dp)
+        listOf(
+            ExamCountdownWidget().sizeMode,
+            UpcomingClassWidget().sizeMode,
+            AcademicProgressWidget().sizeMode
+        ).forEach { mode ->
+            val responsive = mode as SizeMode.Responsive
+            assertTrue(
+                "4x1 bucket DpSize(200.dp, 48.dp) must exist in responsive sizes",
+                responsive.sizes.contains(DpSize(200.dp, 48.dp))
+            )
+            assertTrue(responsive.sizes.any { it.width >= 195.dp && it.height < 90.dp })
+        }
     }
 
     @Test

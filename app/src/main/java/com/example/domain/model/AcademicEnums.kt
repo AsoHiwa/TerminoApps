@@ -30,14 +30,40 @@ enum class ThemeMode(val titleFa: String) {
     LIGHT("روشن"),
     DARK("تاریک"),
     OCEAN("اقیانوسی"),
-    EMERALD("زمردی")
+    CREAMY("کرمی");
+
+    companion object {
+        fun fromStoredName(raw: String?): ThemeMode {
+            val normalized = raw?.trim()?.uppercase() ?: return DARK
+            return when (normalized) {
+                "CREAMY", "CREAM", "EMERALD" -> CREAMY
+                else -> runCatching { valueOf(normalized) }.getOrDefault(DARK)
+            }
+        }
+    }
 }
 
 enum class AppFont(val titleFa: String, val subtitleFa: String) {
-    VAZIRMATN("وزیرمتن (پیش‌فرض)", "فونت استاندارد، مدرن و خوانای فارسی"),
-    IBM_PLEX("آی‌بی‌ام پلکس فارسی", "سبک هندسی و منظم برای خوانایی بالا"),
-    BALOO("بالو فارسی", "فونت نرم، گرد و دوستانه با خوانایی بالا"),
-    LALEZAR("لاله‌زار", "فونت متمایز، پرقدرت و نمایشی فارسی")
+    VAZIRMATN("وزیر (پیش‌فرض)", "فونت استاندارد، مدرن و خوانای فارسی"),
+    IRAN_SANS("ایران‌سنس", "فونت رسمی، منظم و بسیار خوانا برای متن و اعداد"),
+    AVINY("آوینی", "فونت خوش‌فرم و چشم‌نواز برای تیترها و کارت‌ها"),
+    KOODK("کودک", "فونت پرقدرت، گرد و متمایز با خوانایی بالا"),
+    MANELI("مانلی", "فونت مدرن، فانتزی و دلنشین فارسی");
+
+    companion object {
+        fun fromStoredName(raw: String?): AppFont {
+            val normalized = raw?.trim()?.uppercase() ?: return VAZIRMATN
+            return when (normalized) {
+                "VAZIR", "VAZIRMATN" -> VAZIRMATN
+                "IRANSANS", "IRAN_SANS", "IRANANS" -> IRAN_SANS
+                "AVINY" -> AVINY
+                "KOODK", "KOODAK", "BKOODKBD" -> KOODK
+                "MANELI" -> MANELI
+                "SAHEL", "SHABNAM", "IBM_PLEX", "BALOO", "LALEZAR" -> VAZIRMATN
+                else -> runCatching { valueOf(normalized) }.getOrDefault(VAZIRMATN)
+            }
+        }
+    }
 }
 
 enum class GpaLevel(val code: String, val titleFa: String) {

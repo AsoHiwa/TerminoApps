@@ -79,46 +79,59 @@ class ExampleRobolectricTest {
         assertEquals(ThemeMode.DARK, initial.themeMode)
         assertEquals(AppFont.VAZIRMATN, initial.selectedFont)
 
-        store.setSelectedFont(AppFont.BALOO)
+        store.setSelectedFont(AppFont.IRAN_SANS)
         store.setThemeMode(ThemeMode.LIGHT)
 
         val updated = store.settingsFlow.first()
-        assertEquals(AppFont.BALOO, updated.selectedFont)
+        assertEquals(AppFont.IRAN_SANS, updated.selectedFont)
         assertEquals(ThemeMode.LIGHT, updated.themeMode)
 
-        store.setSelectedFont(AppFont.LALEZAR)
-        assertEquals(AppFont.LALEZAR, store.settingsFlow.first().selectedFont)
+        store.setSelectedFont(AppFont.AVINY)
+        assertEquals(AppFont.AVINY, store.settingsFlow.first().selectedFont)
+
+        store.setSelectedFont(AppFont.KOODK)
+        assertEquals(AppFont.KOODK, store.settingsFlow.first().selectedFont)
+
+        store.setSelectedFont(AppFont.MANELI)
+        assertEquals(AppFont.MANELI, store.settingsFlow.first().selectedFont)
 
         store.setThemeMode(ThemeMode.OCEAN)
         assertEquals(ThemeMode.OCEAN, store.settingsFlow.first().themeMode)
 
-        store.setThemeMode(ThemeMode.EMERALD)
-        assertEquals(ThemeMode.EMERALD, store.settingsFlow.first().themeMode)
+        store.setThemeMode(ThemeMode.CREAMY)
+        assertEquals(ThemeMode.CREAMY, store.settingsFlow.first().themeMode)
+
+        assertEquals(ThemeMode.CREAMY, ThemeMode.fromStoredName("EMERALD"))
+        assertTrue(ThemeMode.entries.none { it.name == "EMERALD" })
     }
 
     @Test
-    fun `theme uses Dark Teal in Light mode, keeps Gold in Dark mode, supports Ocean and Emerald, and maps distinct Persian fonts`() {
+    fun `theme uses Dark Teal in Light mode, keeps Gold in Dark mode, supports Ocean and Creamy, and maps distinct Persian fonts`() {
         var lightPrimary: androidx.compose.ui.graphics.Color? = null
         var darkPrimary: androidx.compose.ui.graphics.Color? = null
         var darkError: androidx.compose.ui.graphics.Color? = null
         var oceanPrimary: androidx.compose.ui.graphics.Color? = null
-        var emeraldPrimary: androidx.compose.ui.graphics.Color? = null
-        var balooFamily: androidx.compose.ui.text.font.FontFamily? = null
+        var creamyPrimary: androidx.compose.ui.graphics.Color? = null
+        var creamyBackground: androidx.compose.ui.graphics.Color? = null
+        var iranSansFamily: androidx.compose.ui.text.font.FontFamily? = null
+        var maneliFamily: androidx.compose.ui.text.font.FontFamily? = null
 
         composeRule.setContent {
-            ChartTahsiliTheme(themeMode = ThemeMode.LIGHT, selectedFont = AppFont.BALOO) {
+            ChartTahsiliTheme(themeMode = ThemeMode.LIGHT, selectedFont = AppFont.IRAN_SANS) {
                 lightPrimary = MaterialTheme.colorScheme.primary
-                balooFamily = MaterialTheme.typography.bodyLarge.fontFamily
+                iranSansFamily = MaterialTheme.typography.bodyLarge.fontFamily
             }
             ChartTahsiliTheme(themeMode = ThemeMode.DARK, selectedFont = AppFont.VAZIRMATN) {
                 darkPrimary = MaterialTheme.colorScheme.primary
                 darkError = MaterialTheme.colorScheme.error
             }
-            ChartTahsiliTheme(themeMode = ThemeMode.OCEAN, selectedFont = AppFont.LALEZAR) {
+            ChartTahsiliTheme(themeMode = ThemeMode.OCEAN, selectedFont = AppFont.AVINY) {
                 oceanPrimary = MaterialTheme.colorScheme.primary
             }
-            ChartTahsiliTheme(themeMode = ThemeMode.EMERALD, selectedFont = AppFont.IBM_PLEX) {
-                emeraldPrimary = MaterialTheme.colorScheme.primary
+            ChartTahsiliTheme(themeMode = ThemeMode.CREAMY, selectedFont = AppFont.MANELI) {
+                creamyPrimary = MaterialTheme.colorScheme.primary
+                creamyBackground = MaterialTheme.colorScheme.background
+                maneliFamily = MaterialTheme.typography.bodyLarge.fontFamily
             }
         }
 
@@ -127,8 +140,11 @@ class ExampleRobolectricTest {
         assertEquals(RichGoldDark, darkPrimary)
         assertEquals(SoftDeleteRedDark, darkError)
         assertTrue(oceanPrimary != null && oceanPrimary != darkPrimary)
-        assertTrue(emeraldPrimary != null && emeraldPrimary != oceanPrimary)
-        assertEquals(fontFamilyFor(AppFont.BALOO), balooFamily)
+        assertEquals(com.example.ui.theme.CreamyCrimsonPrimary, creamyPrimary)
+        assertEquals(com.example.ui.theme.CreamyBackground, creamyBackground)
+        assertEquals(fontFamilyFor(AppFont.IRAN_SANS), iranSansFamily)
+        assertEquals(fontFamilyFor(AppFont.MANELI), maneliFamily)
+        assertTrue(fontFamilyFor(AppFont.KOODK) != fontFamilyFor(AppFont.VAZIRMATN))
     }
 
     @Test

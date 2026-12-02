@@ -10,8 +10,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -69,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -358,10 +362,36 @@ fun SettingsScreen(
                 Text("تم برنامه", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemeMode.entries.forEach { mode ->
+                        val swatchColor = when (mode) {
+                            ThemeMode.SYSTEM -> MaterialTheme.colorScheme.secondary
+                            ThemeMode.LIGHT -> Color(0xFF0E5A6A)
+                            ThemeMode.DARK -> Color(0xFFF5B700)
+                            ThemeMode.OCEAN -> Color(0xFF38BDF8)
+                            ThemeMode.CREAMY -> Color(0xFF9B1B30)
+                        }
+                        val swatchBg = when (mode) {
+                            ThemeMode.CREAMY -> Color(0xFFFAF3E8)
+                            ThemeMode.LIGHT -> Color(0xFFF3F7F8)
+                            ThemeMode.DARK -> Color(0xFF14171C)
+                            ThemeMode.OCEAN -> Color(0xFF0C1A2E)
+                            ThemeMode.SYSTEM -> MaterialTheme.colorScheme.surfaceVariant
+                        }
                         FilterChip(
                             selected = settings.themeMode == mode,
                             onClick = { onSetThemeMode(mode) },
-                            label = { Text(mode.titleFa) }
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(swatchBg)
+                                        .padding(2.5.dp)
+                                        .clip(CircleShape)
+                                        .background(swatchColor)
+                                )
+                            },
+                            label = { Text(mode.titleFa) },
+                            modifier = Modifier.testTag("theme_chip_${mode.name}")
                         )
                     }
                 }
@@ -381,7 +411,7 @@ fun SettingsScreen(
                     Text("انتخاب فونت برنامه", style = MaterialTheme.typography.labelLarge)
                 }
                 Text(
-                    "فونت انتخاب‌شده بلافاصله در کل صفحات، نمودارها، Dialogها و خروجی PDF اعمال و ذخیره می‌شود.",
+                    "فونت انتخاب‌شده بلافاصله در کل صفحات، نمودارها، ویجت‌ها، Dialogها و خروجی PDF/تصویر اعمال و ذخیره می‌شود.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

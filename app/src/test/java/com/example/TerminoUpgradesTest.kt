@@ -55,9 +55,9 @@ class TerminoUpgradesTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `version bumped to 1_2_0 and versionCode 5`() {
-        assertEquals("1.2.0", BuildConfig.VERSION_NAME)
-        assertEquals(5, BuildConfig.VERSION_CODE)
+    fun `version bumped to 1_3_0 and versionCode 6 with preserved applicationId`() {
+        assertEquals("1.3.0", BuildConfig.VERSION_NAME)
+        assertEquals(6, BuildConfig.VERSION_CODE)
         assertEquals("com.aistudio.unichart.rmkxpq", BuildConfig.APPLICATION_ID)
     }
 
@@ -354,7 +354,7 @@ class TerminoUpgradesTest {
             datedExams = listOf(examItem1, examItem2),
             undatedExams = emptyList(),
             usePersianDigits = true,
-            selectedFont = AppFont.BALOO
+            selectedFont = AppFont.IRAN_SANS
         )
         assertTrue(examPng.size > 1000)
         assertEquals(0x89.toByte(), examPng[0])

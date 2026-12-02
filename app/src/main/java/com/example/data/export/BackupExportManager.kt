@@ -267,16 +267,9 @@ class BackupExportManager @Inject constructor(
         settingsDataStore.setActiveProfileId(firstProfileId)
 
         payload.settingsSnapshot?.let { snap ->
-            runCatching { ThemeMode.valueOf(snap.themeMode) }.getOrNull()?.let {
-                settingsDataStore.setThemeMode(it)
-            }
-            val restoredFont = when (snap.selectedFont) {
-                "SAHEL", "SHABNAM" -> AppFont.VAZIRMATN
-                else -> runCatching { AppFont.valueOf(snap.selectedFont) }.getOrNull()
-            }
-            restoredFont?.let {
-                settingsDataStore.setSelectedFont(it)
-            }
+            settingsDataStore.setThemeMode(ThemeMode.fromStoredName(snap.themeMode))
+            val restoredFont = AppFont.fromStoredName(snap.selectedFont)
+            settingsDataStore.setSelectedFont(restoredFont)
             settingsDataStore.setUsePersianDigits(snap.usePersianDigits)
             settingsDataStore.setFontScale(snap.fontScale)
             settingsDataStore.updateReminderSettings(
@@ -487,12 +480,15 @@ class BackupExportManager @Inject constructor(
 
         val (regFontRes, boldFontRes) = when (selectedFont) {
             AppFont.VAZIRMATN -> R.font.vazirmatn_regular to R.font.vazirmatn_bold
-            AppFont.IBM_PLEX -> R.font.ibm_plex_sans_arabic_regular to R.font.ibm_plex_sans_arabic_bold
-            AppFont.BALOO -> R.font.baloo_bhaijaan_2 to R.font.baloo_bhaijaan_2
-            AppFont.LALEZAR -> R.font.lalezar_regular to R.font.lalezar_regular
+            AppFont.IRAN_SANS -> R.font.iranans to R.font.iranans
+            AppFont.AVINY -> R.font.aviny to R.font.aviny
+            AppFont.KOODK -> R.font.koodk to R.font.koodk
+            AppFont.MANELI -> R.font.maneli to R.font.maneli
         }
         val regularTypeface = runCatching {
             ResourcesCompat.getFont(context, regFontRes)
+        }.getOrNull() ?: runCatching {
+            ResourcesCompat.getFont(context, R.font.vazirmatn_regular)
         }.getOrNull() ?: Typeface.DEFAULT
         val boldTypeface = if (boldFontRes == regFontRes) {
             Typeface.create(regularTypeface, Typeface.BOLD)

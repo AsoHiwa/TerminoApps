@@ -75,9 +75,10 @@ class AcademicProgressWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
-            DpSize(110.dp, 100.dp),
-            DpSize(220.dp, 150.dp),
-            DpSize(310.dp, 225.dp)
+            DpSize(110.dp, 88.dp),
+            DpSize(200.dp, 48.dp),
+            DpSize(220.dp, 115.dp),
+            DpSize(290.dp, 175.dp)
         )
     )
 
@@ -139,14 +140,35 @@ private fun AcademicProgressWidgetContent(
 ) {
     val context = LocalContext.current
     val size = LocalSize.current
-    val isCompact = size.width < 205.dp || size.height < 120.dp
-    val isExpanded = size.width >= 275.dp && size.height >= 180.dp
+    val isStrip4x1 = size.width >= 195.dp && size.height < 90.dp
+    val isCompact = !isStrip4x1 && (size.width < 205.dp || size.height < 120.dp)
+    val isExpanded = size.width >= 275.dp && size.height >= 175.dp
     val fontScale = appearance.fontScale
 
     val bgBitmap = WidgetVisualRenderer.renderProgressGlassBackground(
         opacityPercent = appearance.bgOpacityPercent,
+        widthPx = if (isStrip4x1) 760 else 560,
+        heightPx = if (isStrip4x1) 190 else 380,
         isDark = isDark
     )
+    if (isStrip4x1) {
+        Strip4x1ProgressLayout(
+            context = context,
+            payload = payload,
+            showTermGpa = showTermGpa,
+            showCumulativeGpa = showCumulativeGpa,
+            showPercent = showPercent,
+            appearance = appearance,
+            isDark = isDark,
+            fontScale = fontScale,
+            isSystemRtl = isSystemRtl,
+            bgBitmap = bgBitmap,
+            configIntent = configIntent,
+            openDashboardIntent = openDashboardIntent
+        )
+        return
+    }
+
     val padH = if (isCompact) 8.dp else 12.dp
     val padV = if (isCompact) 7.dp else 10.dp
 
@@ -393,7 +415,7 @@ private fun TermGpaGlowingCard(
             text = "معدل ترم جاری",
             style = TextStyle(
                 color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)),
-                fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
+                fontSize = (10.5f * fontScale).coerceIn(9.5f, 13f).sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center
             ),
@@ -467,7 +489,7 @@ private fun CumulativeGpaChartCard(
             text = "معدل کل",
             style = TextStyle(
                 color = ColorProvider(if (isDark) Color(0xFFC7D2FE) else Color(0xFF4338CA)),
-                fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
+                fontSize = (10.5f * fontScale).coerceIn(9.5f, 13f).sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center
             ),
@@ -545,7 +567,7 @@ private fun CreditsProgressBottomCard(
                                 text = creditsText,
                                 style = TextStyle(
                                     color = ColorProvider(if (isDark) Color.White else Color(0xFF0F172A)),
-                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                                    fontSize = (11f * fontScale).coerceIn(9.5f, 14f).sp,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 maxLines = 1
@@ -559,7 +581,7 @@ private fun CreditsProgressBottomCard(
                                 text = creditsText,
                                 style = TextStyle(
                                     color = ColorProvider(if (isDark) Color.White else Color(0xFF0F172A)),
-                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                                    fontSize = (11f * fontScale).coerceIn(9.5f, 14f).sp,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 maxLines = 1
@@ -573,7 +595,7 @@ private fun CreditsProgressBottomCard(
                     text = "پیشرفت واحدها",
                     style = TextStyle(
                         color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)),
-                        fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
+                        fontSize = (10.8f * fontScale).coerceIn(9.5f, 13.5f).sp,
                         fontWeight = FontWeight.Medium
                     ),
                     maxLines = 1
@@ -775,12 +797,230 @@ private fun ProgressHeaderActionGroup(
                     text = currentTermLabel,
                     style = TextStyle(
                         color = ColorProvider(if (isDark) Color.White else Color(0xFF1E1B4B)),
-                        fontSize = (9f * fontScale).coerceIn(8f, 12f).sp,
+                        fontSize = (10.5f * fontScale).coerceIn(9.5f, 13.5f).sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     ),
                     maxLines = 1
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Strip4x1ProgressLayout(
+    context: Context,
+    payload: ProgressWidgetPayload,
+    showTermGpa: Boolean,
+    showCumulativeGpa: Boolean,
+    showPercent: Boolean,
+    appearance: WidgetAppearancePrefs,
+    isDark: Boolean,
+    fontScale: Float,
+    isSystemRtl: Boolean,
+    bgBitmap: android.graphics.Bitmap,
+    configIntent: Intent,
+    openDashboardIntent: Intent
+) {
+    val circleBtnBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        accentColorArgb = 0xFF818CF8.toInt()
+    )
+    val tileBmp = WidgetVisualRenderer.renderProgressGlassTile(
+        opacityPercent = appearance.bgOpacityPercent,
+        highlighted = false,
+        widthPx = 220,
+        heightPx = 110,
+        isDark = isDark
+    )
+    val termCardBmp = WidgetVisualRenderer.renderTermGpaGlowCardBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        widthPx = 220,
+        heightPx = 110
+    )
+
+    val settingsBtn: @Composable () -> Unit = {
+        Box(
+            modifier = GlanceModifier
+                .size(24.dp)
+                .background(ImageProvider(circleBtnBg))
+                .clickable(actionStartIntentActivity(configIntent)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(provider = ImageProvider(R.drawable.ic_widget_settings), contentDescription = "تنظیمات ویجت", modifier = GlanceModifier.size(12.dp))
+        }
+    }
+
+    Box(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .background(ImageProvider(bgBitmap))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .clickable(actionStartIntentActivity(openDashboardIntent)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!payload.hasAnyProfile) {
+            Row(
+                modifier = GlanceModifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val emptyText = "برای مشاهده وضعیت تحصیلی، پروفایل ایجاد کنید."
+                if (isSystemRtl) {
+                    Text(
+                        text = emptyText,
+                        style = TextStyle(color = ColorProvider(if (isDark) Color.White else Color(0xFF0F172A)), fontSize = (11.5f * fontScale).coerceIn(10f, 14f).sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        modifier = GlanceModifier.defaultWeight()
+                    )
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    settingsBtn()
+                } else {
+                    settingsBtn()
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    Text(
+                        text = emptyText,
+                        style = TextStyle(color = ColorProvider(if (isDark) Color.White else Color(0xFF0F172A)), fontSize = (11.5f * fontScale).coerceIn(10f, 14f).sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        modifier = GlanceModifier.defaultWeight()
+                    )
+                }
+            }
+            return@Box
+        }
+
+        val termGpaStr = DigitFormatter.formatGpa(payload.currentTermGpa, payload.usePersianDigits)
+        val cumGpaStr = DigitFormatter.formatGpa(payload.cumulativeGpa, payload.usePersianDigits)
+        val pctInt = payload.progressPercent.roundToInt().coerceIn(0, 100)
+        val pctStr = "${DigitFormatter.formatNumber(pctInt, payload.usePersianDigits)}٪"
+
+        val termBmp = WidgetVisualRenderer.renderFontTextBitmap(
+            context = context,
+            text = termGpaStr,
+            appFont = payload.selectedFont,
+            textSizeSp = (15.5f * fontScale).coerceIn(13.5f, 19.5f),
+            colorArgb = (if (isDark) Color.White else Color(0xFF064E3B)).toArgb(),
+            isBold = true,
+            maxWidthDp = 76,
+            centered = true
+        )
+        val cumBmp = WidgetVisualRenderer.renderFontTextBitmap(
+            context = context,
+            text = cumGpaStr,
+            appFont = payload.selectedFont,
+            textSizeSp = (15.5f * fontScale).coerceIn(13.5f, 19.5f),
+            colorArgb = (if (isDark) Color.White else Color(0xFF1E1B4B)).toArgb(),
+            isBold = true,
+            maxWidthDp = 76,
+            centered = true
+        )
+        val pctBmp = WidgetVisualRenderer.renderFontTextBitmap(
+            context = context,
+            text = pctStr,
+            appFont = payload.selectedFont,
+            textSizeSp = (14.5f * fontScale).coerceIn(12.5f, 18.5f),
+            colorArgb = (if (isDark) Color.White else Color(0xFF0F172A)).toArgb(),
+            isBold = true,
+            maxWidthDp = 64,
+            centered = true
+        )
+        val barBmp = WidgetVisualRenderer.renderThickGradientProgressBarBitmap(
+            fraction = (payload.progressPercent / 100.0).toFloat(),
+            widthPx = 220,
+            heightPx = 14,
+            isDark = isDark
+        )
+
+        val termBlock: @Composable (GlanceModifier) -> Unit = { mod ->
+            Column(
+                modifier = mod
+                    .fillMaxHeight()
+                    .background(ImageProvider(termCardBmp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "معدل ترم",
+                    style = TextStyle(color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)), fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp, fontWeight = FontWeight.Medium),
+                    maxLines = 1
+                )
+                Image(provider = ImageProvider(termBmp), contentDescription = termGpaStr, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+            }
+        }
+        val cumBlock: @Composable (GlanceModifier) -> Unit = { mod ->
+            Column(
+                modifier = mod
+                    .fillMaxHeight()
+                    .background(ImageProvider(tileBmp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "معدل کل",
+                    style = TextStyle(color = ColorProvider(if (isDark) Color(0xFFC7D2FE) else Color(0xFF4338CA)), fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp, fontWeight = FontWeight.Medium),
+                    maxLines = 1
+                )
+                Image(provider = ImageProvider(cumBmp), contentDescription = cumGpaStr, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+            }
+        }
+        val pctBlock: @Composable (GlanceModifier) -> Unit = { mod ->
+            Column(
+                modifier = mod
+                    .fillMaxHeight()
+                    .background(ImageProvider(tileBmp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "پیشرفت ",
+                        style = TextStyle(color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)), fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp),
+                        maxLines = 1
+                    )
+                    Image(provider = ImageProvider(pctBmp), contentDescription = pctStr, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                }
+                Spacer(modifier = GlanceModifier.height(2.dp))
+                Image(provider = ImageProvider(barBmp), contentDescription = "پیشرفت واحدها", modifier = GlanceModifier.fillMaxWidth().height(7.dp))
+            }
+        }
+
+        Row(
+            modifier = GlanceModifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isSystemRtl) {
+                if (showTermGpa || (!showCumulativeGpa && !showPercent)) {
+                    termBlock(GlanceModifier.defaultWeight())
+                    Spacer(modifier = GlanceModifier.width(5.dp))
+                }
+                if (showCumulativeGpa) {
+                    cumBlock(GlanceModifier.defaultWeight())
+                    Spacer(modifier = GlanceModifier.width(5.dp))
+                }
+                if (showPercent) {
+                    pctBlock(GlanceModifier.defaultWeight())
+                    Spacer(modifier = GlanceModifier.width(5.dp))
+                }
+                settingsBtn()
+            } else {
+                settingsBtn()
+                if (showPercent) {
+                    Spacer(modifier = GlanceModifier.width(5.dp))
+                    pctBlock(GlanceModifier.defaultWeight())
+                }
+                if (showCumulativeGpa) {
+                    Spacer(modifier = GlanceModifier.width(5.dp))
+                    cumBlock(GlanceModifier.defaultWeight())
+                }
+                if (showTermGpa || (!showCumulativeGpa && !showPercent)) {
+                    Spacer(modifier = GlanceModifier.width(5.dp))
+                    termBlock(GlanceModifier.defaultWeight())
+                }
             }
         }
     }

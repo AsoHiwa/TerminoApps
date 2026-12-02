@@ -750,7 +750,7 @@ fun DashboardScreen(
         item {
             val smartBannerGradient = when (resolvedThemeMode) {
                 ThemeMode.OCEAN -> listOf(Color(0xFF0D223D), Color(0xFF102A4A), Color(0xFF0E3454))
-                ThemeMode.EMERALD -> listOf(Color(0xFF0B241B), Color(0xFF103025), Color(0xFF133B2C))
+                ThemeMode.CREAMY -> listOf(Color(0xFFF6EBDD), Color(0xFFEDD9C3), Color(0xFFF6E2E5))
                 ThemeMode.DARK -> listOf(
                     Color(0xFF1A2438).copy(alpha = 0.95f),
                     Color(0xFF1E1F2A).copy(alpha = 0.92f),
@@ -773,7 +773,7 @@ fun DashboardScreen(
                     listOf(
                         Color(0xCCFFFFFF),
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                        Color(0x550E7490)
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
                     )
                 }
             )

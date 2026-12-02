@@ -659,20 +659,21 @@ object WidgetVisualRenderer {
         isDark: Boolean = true
     ): Bitmap {
         val clampedDays = daysRemaining.coerceIn(0L, 30L)
-        val key = "exam_ring_glow|$clampedDays|$px|$isDark"
+        val key = "exam_ring_glow_v2|$clampedDays|$px|$isDark"
         return getOrBuild(key) {
             val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            val strokeWidth = px * 0.095f
-            val pad = strokeWidth * 1.15f + 6f
+            val strokeWidth = px * 0.082f
+            val pad = strokeWidth * 1.10f + 4f
             val rect = RectF(pad, pad, px - pad, px - pad)
             val cx = px / 2f
             val cy = px / 2f
 
-            // Subtle dark interior disk for crisp numeral contrast
+            // Subtle dark interior disk for crisp numeral contrast and generous breathing space
+            val innerRadius = ((px / 2f) - pad - strokeWidth * 0.45f).coerceAtLeast(10f)
             val innerDiscPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
-                    cx, cy, (px / 2f) - pad,
+                    cx, cy, innerRadius,
                     if (isDark) {
                         intArrayOf(applyAlpha(0xFF280B45.toInt(), 0.72f), applyAlpha(0xFF14072A.toInt(), 0.35f))
                     } else {
@@ -682,7 +683,7 @@ object WidgetVisualRenderer {
                     Shader.TileMode.CLAMP
                 )
             }
-            canvas.drawCircle(cx, cy, (px / 2f) - pad + 2f, innerDiscPaint)
+            canvas.drawCircle(cx, cy, innerRadius, innerDiscPaint)
 
             val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
@@ -1410,15 +1411,16 @@ object WidgetVisualRenderer {
         val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
         val scaledDensity = (context.resources.configuration.fontScale * density).coerceAtLeast(density)
         val maxWidthPx = (maxWidthDp * density).roundToInt().coerceAtLeast(32)
-        val key = "txt|${appFont.name}|$isBold|${textSizeSp.roundToInt()}|$colorArgb|$maxWidthPx|$maxLines|$centered|$text"
+        val sizeKey = (textSizeSp * 10f).roundToInt()
+        val key = "txt|${appFont.name}|$isBold|$sizeKey|$colorArgb|$maxWidthPx|$maxLines|$centered|$text"
         return getOrBuild(key) {
             val tf = resolveTypeface(context, appFont, isBold)
             val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                 color = colorArgb
                 textSize = textSizeSp * scaledDensity
                 typeface = tf
-                if (isBold && (appFont == AppFont.BALOO || appFont == AppFont.LALEZAR)) {
-                    isFakeBoldText = appFont == AppFont.BALOO
+                if (isBold && (appFont == AppFont.IRAN_SANS || appFont == AppFont.AVINY || appFont == AppFont.MANELI)) {
+                    isFakeBoldText = true
                 }
             }
             val safeText = text.ifBlank { " " }
@@ -1466,14 +1468,17 @@ object WidgetVisualRenderer {
     private fun resolveTypeface(context: Context, appFont: AppFont, isBold: Boolean): Typeface {
         val resId = when (appFont) {
             AppFont.VAZIRMATN -> if (isBold) R.font.vazirmatn_bold else R.font.vazirmatn_medium
-            AppFont.IBM_PLEX -> if (isBold) R.font.ibm_plex_sans_arabic_bold else R.font.ibm_plex_sans_arabic_medium
-            AppFont.BALOO -> R.font.baloo_bhaijaan_2
-            AppFont.LALEZAR -> R.font.lalezar_regular
+            AppFont.IRAN_SANS -> R.font.iranans
+            AppFont.AVINY -> R.font.aviny
+            AppFont.KOODK -> R.font.koodk
+            AppFont.MANELI -> R.font.maneli
         }
         val base = runCatching { ResourcesCompat.getFont(context, resId) }.getOrNull()
+            ?: runCatching {
+                ResourcesCompat.getFont(context, if (isBold) R.font.vazirmatn_bold else R.font.vazirmatn_regular)
+            }.getOrNull()
         return when {
-            base != null && (appFont == AppFont.BALOO || appFont == AppFont.LALEZAR) && isBold ->
-                Typeface.create(base, Typeface.BOLD)
+            base != null && appFont != AppFont.VAZIRMATN && isBold -> Typeface.create(base, Typeface.BOLD)
             base != null -> base
             else -> if (isBold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }

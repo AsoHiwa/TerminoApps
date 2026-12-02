@@ -75,9 +75,10 @@ class UpcomingClassWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(
         setOf(
-            DpSize(110.dp, 100.dp),
-            DpSize(220.dp, 150.dp),
-            DpSize(310.dp, 225.dp)
+            DpSize(110.dp, 88.dp),
+            DpSize(200.dp, 48.dp),
+            DpSize(220.dp, 115.dp),
+            DpSize(290.dp, 175.dp)
         )
     )
 
@@ -139,18 +140,19 @@ private fun UpcomingClassWidgetContent(
 ) {
     val context = LocalContext.current
     val size = LocalSize.current
-    val isCompact = size.width < 205.dp || size.height < 120.dp
-    val isExpanded = size.width >= 270.dp && size.height >= 185.dp
+    val isStrip4x1 = size.width >= 195.dp && size.height < 90.dp
+    val isCompact = !isStrip4x1 && (size.width < 205.dp || size.height < 120.dp)
+    val isExpanded = size.width >= 270.dp && size.height >= 175.dp
     val maxBySize = when {
-        isCompact -> 1
-        size.height < 170.dp -> 2
+        isStrip4x1 || isCompact -> 1
+        size.height < 165.dp -> 2
         else -> 3
     }
     val visibleClasses = WidgetScheduleCalculator.selectClassesForDisplay(
         upcoming = payload.classes,
         timeline = payload.timelineClasses,
         mode = displayMode,
-        maxRows = minOf(configuredCount, maxBySize),
+        maxRows = if (isStrip4x1) 1 else minOf(configuredCount, maxBySize),
         allowFinishedToday = isExpanded
     )
     val hasOngoing = visibleClasses.any { it.isOngoing }
@@ -158,10 +160,37 @@ private fun UpcomingClassWidgetContent(
     val fontScale = appearance.fontScale
     val bgBitmap = WidgetVisualRenderer.renderClassGlassBackground(
         opacityPercent = appearance.bgOpacityPercent,
+        widthPx = if (isStrip4x1) 760 else 560,
+        heightPx = if (isStrip4x1) 190 else 380,
         isDark = isDark
     )
-    val padH = if (isCompact) 8.dp else 12.dp
-    val padV = if (isCompact) 7.dp else 10.dp
+    val padH = when {
+        isStrip4x1 -> 10.dp
+        isCompact -> 8.dp
+        else -> 12.dp
+    }
+    val padV = when {
+        isStrip4x1 -> 5.dp
+        isCompact -> 7.dp
+        else -> 10.dp
+    }
+
+    if (isStrip4x1) {
+        Strip4x1ClassLayout(
+            context = context,
+            payload = payload,
+            item = visibleClasses.firstOrNull(),
+            showLocation = showLocation,
+            appearance = appearance,
+            isDark = isDark,
+            fontScale = fontScale,
+            isSystemRtl = isSystemRtl,
+            bgBitmap = bgBitmap,
+            configIntent = configIntent,
+            openScheduleIntent = openScheduleIntent
+        )
+        return
+    }
 
     Column(
         modifier = GlanceModifier
@@ -317,28 +346,53 @@ private fun ClassBottomFooterRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_chevron_left),
-                contentDescription = null,
-                modifier = GlanceModifier.size(11.dp)
-            )
-            Spacer(modifier = GlanceModifier.width(6.dp))
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_class),
-                contentDescription = null,
-                modifier = GlanceModifier.size(13.dp)
-            )
-            Spacer(modifier = GlanceModifier.width(6.dp))
-            Text(
-                text = "مشاهده برنامه کامل",
-                style = TextStyle(
-                    color = ColorProvider(if (isDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)),
-                    fontSize = (10f * fontScale).coerceIn(9f, 13f).sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                ),
-                maxLines = 1
-            )
+            if (isSystemRtl) {
+                Text(
+                    text = "مشاهده برنامه کامل",
+                    style = TextStyle(
+                        color = ColorProvider(if (isDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)),
+                        fontSize = (10.5f * fontScale).coerceIn(9.5f, 13.5f).sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    ),
+                    maxLines = 1
+                )
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_class),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(13.dp)
+                )
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_chevron_left),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(11.dp)
+                )
+            } else {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_chevron_left),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(11.dp)
+                )
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_class),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(13.dp)
+                )
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                Text(
+                    text = "مشاهده برنامه کامل",
+                    style = TextStyle(
+                        color = ColorProvider(if (isDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)),
+                        fontSize = (10.5f * fontScale).coerceIn(9.5f, 13.5f).sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    ),
+                    maxLines = 1
+                )
+            }
         }
     }
 
@@ -702,26 +756,37 @@ private fun ClassTimelineRow(
                     .fillMaxHeight()
             )
         }
+        val timeColor = when {
+            item.isFinishedToday -> Color(0xFF94A3B8)
+            isDark -> Color(0xFFE0F2FE)
+            else -> Color(0xFF0C4A6E)
+        }
+        val timeBmp = WidgetVisualRenderer.renderFontTextBitmap(
+            context = context,
+            text = item.timeRangeText,
+            appFont = selectedFont,
+            textSizeSp = ((if (isCompact) 11.8f else 12.8f) * fontScale).coerceIn(10.5f, 16f),
+            colorArgb = timeColor.toArgb(),
+            isBold = true,
+            maxWidthDp = 102
+        )
         val timeColumn: @Composable () -> Unit = {
             Column(
                 horizontalAlignment = Alignment.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = item.timeRangeText,
-                    style = TextStyle(
-                        color = ColorProvider(if (item.isFinishedToday) Color(0xFF94A3B8) else if (isDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)),
-                        fontSize = (9.5f * fontScale).coerceIn(8.5f, 12.5f).sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    maxLines = 1
+                Image(
+                    provider = ImageProvider(timeBmp),
+                    contentDescription = item.timeRangeText,
+                    modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
                 )
                 if (!item.isToday && !item.isOngoing) {
                     Text(
                         text = item.dayName,
                         style = TextStyle(
                             color = ColorProvider(subColor),
-                            fontSize = (8.5f * fontScale).coerceIn(7.5f, 11f).sp
+                            fontSize = (10.5f * fontScale).coerceIn(9.5f, 13.5f).sp,
+                            fontWeight = FontWeight.Medium
                         ),
                         maxLines = 1
                     )
@@ -745,7 +810,7 @@ private fun ClassTimelineRow(
                         text = subDetails,
                         style = TextStyle(
                             color = ColorProvider(subColor),
-                            fontSize = (9f * fontScale).coerceIn(8f, 12f).sp,
+                            fontSize = (9.8f * fontScale).coerceIn(8.8f, 12.5f).sp,
                             textAlign = physicalRightTextAlign()
                         ),
                         maxLines = 1,
@@ -765,7 +830,7 @@ private fun ClassTimelineRow(
                     text = dayBadge,
                     style = TextStyle(
                         color = ColorProvider(if (isDark) Color.White else Color(0xFF064E3B)),
-                        fontSize = (8.5f * fontScale).coerceIn(7.5f, 11.5f).sp,
+                        fontSize = (9.2f * fontScale).coerceIn(8.2f, 12f).sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     ),
@@ -796,6 +861,222 @@ private fun ClassTimelineRow(
             timeColumn()
             Spacer(modifier = GlanceModifier.width(5.dp))
             timelineAxis()
+        }
+    }
+}
+
+@Composable
+private fun Strip4x1ClassLayout(
+    context: Context,
+    payload: ClassWidgetPayload,
+    item: UpcomingClassWidgetItem?,
+    showLocation: Boolean,
+    appearance: WidgetAppearancePrefs,
+    isDark: Boolean,
+    fontScale: Float,
+    isSystemRtl: Boolean,
+    bgBitmap: android.graphics.Bitmap,
+    configIntent: Intent,
+    openScheduleIntent: Intent
+) {
+    val circleBtnBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(
+        opacityPercent = appearance.bgOpacityPercent,
+        isDark = isDark,
+        accentColorArgb = 0xFF38BDF8.toInt()
+    )
+    val actionButtons: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = GlanceModifier
+                    .size(24.dp)
+                    .background(ImageProvider(circleBtnBg))
+                    .clickable(actionStartIntentActivity(configIntent)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(provider = ImageProvider(R.drawable.ic_widget_settings), contentDescription = "تنظیمات ویجت", modifier = GlanceModifier.size(12.dp))
+            }
+            Spacer(modifier = GlanceModifier.width(4.dp))
+            Box(
+                modifier = GlanceModifier
+                    .size(24.dp)
+                    .background(ImageProvider(circleBtnBg))
+                    .clickable(actionRunCallback<RefreshClassWidgetAction>()),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(provider = ImageProvider(R.drawable.ic_widget_refresh), contentDescription = "به‌روزرسانی", modifier = GlanceModifier.size(12.dp))
+            }
+        }
+    }
+
+    Box(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .background(ImageProvider(bgBitmap))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .clickable(actionStartIntentActivity(openScheduleIntent)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (item == null) {
+            val emptyTitle = if (payload.hasAnyProfile) "امروز کلاسی ثبت نشده" else "پروفایلی یافت نشد"
+            val emptyBmp = WidgetVisualRenderer.renderFontTextBitmap(
+                context = context,
+                text = emptyTitle,
+                appFont = payload.selectedFont,
+                textSizeSp = (13f * fontScale).coerceIn(11f, 16f),
+                colorArgb = (if (isDark) Color.White else Color(0xFF0C4A6E)).toArgb(),
+                isBold = true,
+                maxWidthDp = 185
+            )
+            Row(
+                modifier = GlanceModifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isSystemRtl) {
+                    Image(provider = ImageProvider(emptyBmp), contentDescription = emptyTitle, modifier = GlanceModifier.defaultWeight().wrapContentHeight())
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    actionButtons()
+                } else {
+                    actionButtons()
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    Image(provider = ImageProvider(emptyBmp), contentDescription = emptyTitle, modifier = GlanceModifier.defaultWeight().wrapContentHeight())
+                }
+            }
+        } else {
+            val courseBmp = WidgetVisualRenderer.renderFontTextBitmap(
+                context = context,
+                text = item.courseName,
+                appFont = payload.selectedFont,
+                textSizeSp = (13.2f * fontScale).coerceIn(11.5f, 16.5f),
+                colorArgb = (if (isDark) Color.White else Color(0xFF0F172A)).toArgb(),
+                isBold = true,
+                maxWidthDp = 155
+            )
+            val timeText = if (item.isToday || item.isOngoing) {
+                item.timeRangeText
+            } else {
+                "${item.dayName} • ${item.timeRangeText}"
+            }
+            val timeBmp = WidgetVisualRenderer.renderFontTextBitmap(
+                context = context,
+                text = timeText,
+                appFont = payload.selectedFont,
+                textSizeSp = (12.5f * fontScale).coerceIn(11f, 15.5f),
+                colorArgb = (if (isDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)).toArgb(),
+                isBold = true,
+                maxWidthDp = 135
+            )
+            val badgeText = when {
+                item.isOngoing -> "در حال برگزاری"
+                showLocation && item.location.isNotBlank() -> item.location
+                item.isToday -> item.shortRemainingBadge
+                else -> ""
+            }
+            val ongoingPillBmp = if (item.isOngoing) {
+                WidgetVisualRenderer.renderAuroraPillBitmap(
+                    opacityPercent = appearance.bgOpacityPercent,
+                    isDark = isDark,
+                    borderColorArgb = 0x8822C55E.toInt(),
+                    fillTopArgb = if (isDark) 0xAA0C4A3E.toInt() else 0xDDDCFCE7.toInt(),
+                    fillBottomArgb = if (isDark) 0xCC062B28.toInt() else 0xDDD1FAE5.toInt(),
+                    dotColorArgb = 0xFFFACC15.toInt(),
+                    dotOnRight = false,
+                    widthPx = 185,
+                    heightPx = 46
+                )
+            } else null
+
+            val infoCol: @Composable (GlanceModifier) -> Unit = { mod ->
+                Column(
+                    modifier = mod,
+                    horizontalAlignment = physicalRightHorizontalAlignment(isSystemRtl),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(provider = ImageProvider(courseBmp), contentDescription = item.courseName, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                    Spacer(modifier = GlanceModifier.height(2.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isSystemRtl) {
+                            Image(provider = ImageProvider(timeBmp), contentDescription = timeText, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                            if (badgeText.isNotBlank() && !item.isOngoing) {
+                                Spacer(modifier = GlanceModifier.width(6.dp))
+                                Text(
+                                    text = badgeText,
+                                    style = TextStyle(
+                                        color = ColorProvider(if (isDark) Color(0xFF93C5FD) else Color(0xFF0284C7)),
+                                        fontSize = (10.5f * fontScale).coerceIn(9.5f, 13f).sp
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
+                        } else {
+                            if (badgeText.isNotBlank() && !item.isOngoing) {
+                                Text(
+                                    text = badgeText,
+                                    style = TextStyle(
+                                        color = ColorProvider(if (isDark) Color(0xFF93C5FD) else Color(0xFF0284C7)),
+                                        fontSize = (10.5f * fontScale).coerceIn(9.5f, 13f).sp
+                                    ),
+                                    maxLines = 1
+                                )
+                                Spacer(modifier = GlanceModifier.width(6.dp))
+                            }
+                            Image(provider = ImageProvider(timeBmp), contentDescription = timeText, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = GlanceModifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isSystemRtl) {
+                    infoCol(GlanceModifier.defaultWeight())
+                    if (ongoingPillBmp != null) {
+                        Spacer(modifier = GlanceModifier.width(6.dp))
+                        Box(
+                            modifier = GlanceModifier
+                                .background(ImageProvider(ongoingPillBmp))
+                                .padding(start = 13.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "در حال برگزاری",
+                                style = TextStyle(
+                                    color = ColorProvider(if (isDark) Color.White else Color(0xFF064E3B)),
+                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    actionButtons()
+                } else {
+                    actionButtons()
+                    if (ongoingPillBmp != null) {
+                        Spacer(modifier = GlanceModifier.width(6.dp))
+                        Box(
+                            modifier = GlanceModifier
+                                .background(ImageProvider(ongoingPillBmp))
+                                .padding(start = 13.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "در حال برگزاری",
+                                style = TextStyle(
+                                    color = ColorProvider(if (isDark) Color.White else Color(0xFF064E3B)),
+                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    infoCol(GlanceModifier.defaultWeight())
+                }
+            }
         }
     }
 }
