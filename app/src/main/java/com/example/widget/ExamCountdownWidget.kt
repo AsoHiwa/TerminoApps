@@ -7,7 +7,6 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -118,14 +117,7 @@ class ExamCountdownWidget : GlanceAppWidget() {
 
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
-    override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(110.dp, 88.dp),
-            DpSize(200.dp, 48.dp),
-            DpSize(220.dp, 115.dp),
-            DpSize(290.dp, 175.dp)
-        )
-    )
+    override val sizeMode: SizeMode = SizeMode.Responsive(WidgetResponsiveSizes.SUPPORTED)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }
@@ -196,9 +188,10 @@ private fun ExamCountdownWidgetContent(
 ) {
     val context = LocalContext.current
     val size = LocalSize.current
-    val isStrip4x1 = size.width >= 195.dp && size.height < 90.dp
-    val isCompact = !isStrip4x1 && (size.width < 205.dp || size.height < 110.dp)
-    val isExpanded = size.width >= 275.dp && size.height >= 165.dp
+    val sizeClass = resolveWidgetSizeClass(size)
+    val isStrip4x1 = sizeClass == WidgetSizeClass.STRIP
+    val isCompact = sizeClass == WidgetSizeClass.COMPACT
+    val isExpanded = sizeClass == WidgetSizeClass.EXPANDED
 
     val effectiveCount = if (isCompact || isStrip4x1) 1 else displayCount.coerceIn(1, 2)
     val (resolvedIndex, shownExams) = resolveExamPageWindow(payload.exams, pageIndex, effectiveCount)
@@ -253,6 +246,7 @@ private fun ExamCountdownWidgetContent(
                     appearance = appearance,
                     isDark = isDark,
                     isSystemRtl = isSystemRtl,
+                    maxTextWidthDp = stripTextWidthDp(size.width, 132.dp),
                     configIntent = configIntent
                 )
             }
@@ -791,6 +785,7 @@ private fun Strip4x1ExamLayout(
     appearance: WidgetAppearancePrefs,
     isDark: Boolean,
     isSystemRtl: Boolean,
+    maxTextWidthDp: Int,
     configIntent: Intent
 ) {
     val fontScale = appearance.fontScale
@@ -828,7 +823,7 @@ private fun Strip4x1ExamLayout(
         textSizeSp = (13.2f * fontScale).coerceIn(11.5f, 16.5f),
         colorArgb = (if (isDark) Color.White else Color(0xFF1E1B4B)).toArgb(),
         isBold = true,
-        maxWidthDp = 170
+        maxWidthDp = maxTextWidthDp
     )
     val dateTimeText = if (showTime) "${item.jalaliNumericDateText}  •  ${item.timeText}" else item.jalaliNumericDateText
     val dateTimeBmp = WidgetVisualRenderer.renderFontTextBitmap(
@@ -838,7 +833,7 @@ private fun Strip4x1ExamLayout(
         textSizeSp = (12.2f * fontScale).coerceIn(11f, 15.5f),
         colorArgb = (if (isDark) ExamTextGold else Color(0xFF9A3412)).toArgb(),
         isBold = true,
-        maxWidthDp = 165
+        maxWidthDp = maxTextWidthDp
     )
     val circleBtnBg = WidgetVisualRenderer.renderCircleGlassButtonBitmap(
         opacityPercent = appearance.bgOpacityPercent,

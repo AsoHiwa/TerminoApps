@@ -34,11 +34,15 @@ import com.example.widget.UpcomingClassWidgetConfigureScreen
 import com.example.widget.WidgetAppearancePrefs
 import com.example.widget.WidgetDataLoader
 import com.example.widget.WidgetFontSizeLevel
+import com.example.widget.WidgetSizeClass
 import com.example.widget.WidgetRefreshScheduler
+import com.example.widget.WidgetResponsiveSizes
 import com.example.widget.WidgetThemeMode
 import com.example.widget.WidgetUpdater
 import com.example.widget.WidgetVisualRenderer
+import com.example.widget.resolveWidgetSizeClass
 import com.example.widget.resolveExamPageWindow
+import com.example.widget.stripTextWidthDp
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -150,6 +154,26 @@ class TerminoWidgetsResponsiveTest {
                 responsive.sizes.contains(DpSize(200.dp, 48.dp))
             )
             assertTrue(responsive.sizes.any { it.width >= 195.dp && it.height < 90.dp })
+        }
+    }
+
+    @Test
+    fun `responsive widget viewports select compact layouts and constrain strip text`() {
+        assertEquals(WidgetSizeClass.STRIP, resolveWidgetSizeClass(DpSize(200.dp, 48.dp)))
+        assertEquals(WidgetSizeClass.COMPACT, resolveWidgetSizeClass(DpSize(220.dp, 115.dp)))
+        assertEquals(WidgetSizeClass.STANDARD, resolveWidgetSizeClass(DpSize(250.dp, 150.dp)))
+        assertEquals(WidgetSizeClass.EXPANDED, resolveWidgetSizeClass(DpSize(290.dp, 175.dp)))
+
+        assertEquals(68, stripTextWidthDp(200.dp, 132.dp))
+        assertEquals(116, stripTextWidthDp(200.dp, 84.dp))
+
+        listOf(
+            ExamCountdownWidget().sizeMode,
+            UpcomingClassWidget().sizeMode,
+            AcademicProgressWidget().sizeMode
+        ).forEach { mode ->
+            val responsive = mode as SizeMode.Responsive
+            assertEquals(WidgetResponsiveSizes.SUPPORTED, responsive.sizes)
         }
     }
 
@@ -372,8 +396,22 @@ class TerminoWidgetsResponsiveTest {
         assertEquals(WidgetThemeMode.LIGHT, parsed.themeMode)
         assertFalse(prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_TIME] ?: true)
 
+        val separateWidgetPrefs = preferencesOf(
+            WidgetAppearancePrefs.KEY_FONT_SCALE to 0.9f,
+            WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT to 75,
+            WidgetAppearancePrefs.KEY_THEME_MODE to WidgetThemeMode.DARK.code,
+            WidgetAppearancePrefs.KEY_EXAM_SHOW_TIME to true
+        )
+        val separateAppearance = WidgetAppearancePrefs.fromPreferences(separateWidgetPrefs)
+        assertEquals(0.9f, separateAppearance.fontScale, 0.001f)
+        assertEquals(75, separateAppearance.bgOpacityPercent)
+        assertEquals(WidgetThemeMode.DARK, separateAppearance.themeMode)
+        assertTrue(separateWidgetPrefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_TIME] ?: false)
+
         var examTime = true
         var examTheme = WidgetThemeMode.SYSTEM
+        var examFontScale = WidgetFontSizeLevel.MEDIUM.scale
+        var examOpacity = WidgetAppearancePrefs.DEFAULT_OPACITY_PERCENT
         var classMode = ClassDisplayMode.ALL_UPCOMING
         var classInstructor = true
         var progPercent = true
@@ -388,14 +426,20 @@ class TerminoWidgetsResponsiveTest {
                     onConfirm = {},
                     themeMode = examTheme,
                     showTime = examTime,
+                    fontScale = examFontScale,
+                    opacityPercent = examOpacity,
                     onThemeModeChange = { examTheme = it },
-                    onShowTimeChange = { examTime = it }
+                    onShowTimeChange = { examTime = it },
+                    onSelectFontSize = { examFontScale = it.scale },
+                    onOpacityChange = { examOpacity = it }
                 )
             }
         }
         composeRule.onNodeWithTag("widget_theme_LIGHT").performScrollTo().performClick()
+        composeRule.onNodeWithTag("widget_font_size_2").performScrollTo().performClick()
         composeRule.onNodeWithTag("exam_toggle_time").performScrollTo().performClick()
         assertEquals(WidgetThemeMode.LIGHT, examTheme)
+        assertEquals(WidgetFontSizeLevel.LARGE.scale, examFontScale)
         assertFalse(examTime)
     }
 

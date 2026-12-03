@@ -7,7 +7,6 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -73,14 +72,7 @@ class UpcomingClassWidget : GlanceAppWidget() {
 
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
-    override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(110.dp, 88.dp),
-            DpSize(200.dp, 48.dp),
-            DpSize(220.dp, 115.dp),
-            DpSize(290.dp, 175.dp)
-        )
-    )
+    override val sizeMode: SizeMode = SizeMode.Responsive(WidgetResponsiveSizes.SUPPORTED)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }
@@ -140,9 +132,10 @@ private fun UpcomingClassWidgetContent(
 ) {
     val context = LocalContext.current
     val size = LocalSize.current
-    val isStrip4x1 = size.width >= 195.dp && size.height < 90.dp
-    val isCompact = !isStrip4x1 && (size.width < 205.dp || size.height < 120.dp)
-    val isExpanded = size.width >= 270.dp && size.height >= 175.dp
+    val sizeClass = resolveWidgetSizeClass(size)
+    val isStrip4x1 = sizeClass == WidgetSizeClass.STRIP
+    val isCompact = sizeClass == WidgetSizeClass.COMPACT
+    val isExpanded = sizeClass == WidgetSizeClass.EXPANDED
     val maxBySize = when {
         isStrip4x1 || isCompact -> 1
         size.height < 165.dp -> 2
@@ -186,6 +179,7 @@ private fun UpcomingClassWidgetContent(
             fontScale = fontScale,
             isSystemRtl = isSystemRtl,
             bgBitmap = bgBitmap,
+            maxTextWidthDp = stripTextWidthDp(size.width, 84.dp),
             configIntent = configIntent,
             openScheduleIntent = openScheduleIntent
         )
@@ -876,6 +870,7 @@ private fun Strip4x1ClassLayout(
     fontScale: Float,
     isSystemRtl: Boolean,
     bgBitmap: android.graphics.Bitmap,
+    maxTextWidthDp: Int,
     configIntent: Intent,
     openScheduleIntent: Intent
 ) {
@@ -925,7 +920,7 @@ private fun Strip4x1ClassLayout(
                 textSizeSp = (13f * fontScale).coerceIn(11f, 16f),
                 colorArgb = (if (isDark) Color.White else Color(0xFF0C4A6E)).toArgb(),
                 isBold = true,
-                maxWidthDp = 185
+                maxWidthDp = maxTextWidthDp
             )
             Row(
                 modifier = GlanceModifier.fillMaxSize(),
@@ -949,41 +944,27 @@ private fun Strip4x1ClassLayout(
                 textSizeSp = (13.2f * fontScale).coerceIn(11.5f, 16.5f),
                 colorArgb = (if (isDark) Color.White else Color(0xFF0F172A)).toArgb(),
                 isBold = true,
-                maxWidthDp = 155
+                maxWidthDp = maxTextWidthDp
             )
-            val timeText = if (item.isToday || item.isOngoing) {
-                item.timeRangeText
-            } else {
-                "${item.dayName} • ${item.timeRangeText}"
+            val timeText = when {
+                item.isOngoing -> "اکنون • ${item.timeRangeText}"
+                item.isToday -> item.timeRangeText
+                else -> "${item.dayName} • ${item.timeRangeText}"
             }
-            val timeBmp = WidgetVisualRenderer.renderFontTextBitmap(
+            val detailText = if (showLocation && item.location.isNotBlank()) {
+                "$timeText • ${item.location}"
+            } else {
+                timeText
+            }
+            val detailBmp = WidgetVisualRenderer.renderFontTextBitmap(
                 context = context,
-                text = timeText,
+                text = detailText,
                 appFont = payload.selectedFont,
-                textSizeSp = (12.5f * fontScale).coerceIn(11f, 15.5f),
+                textSizeSp = (11.5f * fontScale).coerceIn(10.5f, 14f),
                 colorArgb = (if (isDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E)).toArgb(),
                 isBold = true,
-                maxWidthDp = 135
+                maxWidthDp = maxTextWidthDp
             )
-            val badgeText = when {
-                item.isOngoing -> "در حال برگزاری"
-                showLocation && item.location.isNotBlank() -> item.location
-                item.isToday -> item.shortRemainingBadge
-                else -> ""
-            }
-            val ongoingPillBmp = if (item.isOngoing) {
-                WidgetVisualRenderer.renderAuroraPillBitmap(
-                    opacityPercent = appearance.bgOpacityPercent,
-                    isDark = isDark,
-                    borderColorArgb = 0x8822C55E.toInt(),
-                    fillTopArgb = if (isDark) 0xAA0C4A3E.toInt() else 0xDDDCFCE7.toInt(),
-                    fillBottomArgb = if (isDark) 0xCC062B28.toInt() else 0xDDD1FAE5.toInt(),
-                    dotColorArgb = 0xFFFACC15.toInt(),
-                    dotOnRight = false,
-                    widthPx = 185,
-                    heightPx = 46
-                )
-            } else null
 
             val infoCol: @Composable (GlanceModifier) -> Unit = { mod ->
                 Column(
@@ -993,35 +974,7 @@ private fun Strip4x1ClassLayout(
                 ) {
                     Image(provider = ImageProvider(courseBmp), contentDescription = item.courseName, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
                     Spacer(modifier = GlanceModifier.height(2.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (isSystemRtl) {
-                            Image(provider = ImageProvider(timeBmp), contentDescription = timeText, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
-                            if (badgeText.isNotBlank() && !item.isOngoing) {
-                                Spacer(modifier = GlanceModifier.width(6.dp))
-                                Text(
-                                    text = badgeText,
-                                    style = TextStyle(
-                                        color = ColorProvider(if (isDark) Color(0xFF93C5FD) else Color(0xFF0284C7)),
-                                        fontSize = (10.5f * fontScale).coerceIn(9.5f, 13f).sp
-                                    ),
-                                    maxLines = 1
-                                )
-                            }
-                        } else {
-                            if (badgeText.isNotBlank() && !item.isOngoing) {
-                                Text(
-                                    text = badgeText,
-                                    style = TextStyle(
-                                        color = ColorProvider(if (isDark) Color(0xFF93C5FD) else Color(0xFF0284C7)),
-                                        fontSize = (10.5f * fontScale).coerceIn(9.5f, 13f).sp
-                                    ),
-                                    maxLines = 1
-                                )
-                                Spacer(modifier = GlanceModifier.width(6.dp))
-                            }
-                            Image(provider = ImageProvider(timeBmp), contentDescription = timeText, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
-                        }
-                    }
+                    Image(provider = ImageProvider(detailBmp), contentDescription = detailText, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
                 }
             }
 
@@ -1031,48 +984,10 @@ private fun Strip4x1ClassLayout(
             ) {
                 if (isSystemRtl) {
                     infoCol(GlanceModifier.defaultWeight())
-                    if (ongoingPillBmp != null) {
-                        Spacer(modifier = GlanceModifier.width(6.dp))
-                        Box(
-                            modifier = GlanceModifier
-                                .background(ImageProvider(ongoingPillBmp))
-                                .padding(start = 13.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "در حال برگزاری",
-                                style = TextStyle(
-                                    color = ColorProvider(if (isDark) Color.White else Color(0xFF064E3B)),
-                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                maxLines = 1
-                            )
-                        }
-                    }
                     Spacer(modifier = GlanceModifier.width(6.dp))
                     actionButtons()
                 } else {
                     actionButtons()
-                    if (ongoingPillBmp != null) {
-                        Spacer(modifier = GlanceModifier.width(6.dp))
-                        Box(
-                            modifier = GlanceModifier
-                                .background(ImageProvider(ongoingPillBmp))
-                                .padding(start = 13.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "در حال برگزاری",
-                                style = TextStyle(
-                                    color = ColorProvider(if (isDark) Color.White else Color(0xFF064E3B)),
-                                    fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                maxLines = 1
-                            )
-                        }
-                    }
                     Spacer(modifier = GlanceModifier.width(6.dp))
                     infoCol(GlanceModifier.defaultWeight())
                 }

@@ -86,6 +86,7 @@ import com.example.ui.components.TerminoSlimSlider
 import com.example.ui.theme.ChartTahsiliTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlin.math.roundToInt
 
 class ExamWidgetConfigureActivity : ComponentActivity() {
@@ -173,7 +174,8 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
                                 showTime = showTime,
                                 showLocation = showLocation,
                                 showSeat = showSeat,
-                                showReminderBadge = showReminderBadge
+                                showReminderBadge = showReminderBadge,
+                                onSaveFailed = { isSaving = false }
                             )
                         }
                     },
@@ -213,10 +215,11 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
         showTime: Boolean,
         showLocation: Boolean,
         showSeat: Boolean,
-        showReminderBadge: Boolean
+        showReminderBadge: Boolean,
+        onSaveFailed: () -> Unit
     ) {
-        if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            runCatching {
+        try {
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 val manager = GlanceAppWidgetManager(this)
                 val glanceId = manager.getGlanceIdBy(appWidgetId)
                 updateAppWidgetState(
@@ -243,9 +246,15 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
                     }
                 }
                 WidgetUpdater.updateSingleExamWidget(this, glanceId)
+            } else {
+                WidgetUpdater.updateExamWidgets(this)
             }
-        } else {
-            WidgetUpdater.updateExamWidgets(this)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            reportWidgetConfigurationFailure(this, "ExamWidgetConfig", error)
+            onSaveFailed()
+            return
         }
         val resultIntent = Intent().apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)

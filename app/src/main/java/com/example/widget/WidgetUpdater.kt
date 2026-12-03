@@ -1,8 +1,10 @@
 package com.example.widget
 
 import android.content.Context
+import android.util.Log
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -13,46 +15,65 @@ object WidgetUpdater {
 
     suspend fun updateExamWidgets(context: Context) {
         val appContext = context.applicationContext
-        runCatching { ExamCountdownWidget().updateAll(appContext) }
+        updateBestEffort("exam") { ExamCountdownWidget().updateAll(appContext) }
     }
 
     suspend fun updateClassWidgets(context: Context) {
         val appContext = context.applicationContext
-        runCatching { UpcomingClassWidget().updateAll(appContext) }
-        runCatching { WidgetRefreshScheduler.scheduleNextBoundaryRefresh(appContext) }
+        updateBestEffort("class") { UpcomingClassWidget().updateAll(appContext) }
+        updateBestEffort("class boundary schedule") {
+            WidgetRefreshScheduler.scheduleNextBoundaryRefresh(appContext)
+        }
     }
 
     suspend fun updateProgressWidgets(context: Context) {
         val appContext = context.applicationContext
-        runCatching { AcademicProgressWidget().updateAll(appContext) }
+        updateBestEffort("progress") { AcademicProgressWidget().updateAll(appContext) }
     }
 
     suspend fun updateSingleExamWidget(context: Context, glanceId: GlanceId) {
-        runCatching { ExamCountdownWidget().update(context.applicationContext, glanceId) }
+        ExamCountdownWidget().update(context.applicationContext, glanceId)
     }
 
     suspend fun updateSingleClassWidget(context: Context, glanceId: GlanceId) {
         val appContext = context.applicationContext
-        runCatching { UpcomingClassWidget().update(appContext, glanceId) }
-        runCatching { WidgetRefreshScheduler.scheduleNextBoundaryRefresh(appContext) }
+        UpcomingClassWidget().update(appContext, glanceId)
+        updateBestEffort("class boundary schedule") {
+            WidgetRefreshScheduler.scheduleNextBoundaryRefresh(appContext)
+        }
     }
 
     suspend fun updateSingleProgressWidget(context: Context, glanceId: GlanceId) {
-        runCatching { AcademicProgressWidget().update(context.applicationContext, glanceId) }
+        AcademicProgressWidget().update(context.applicationContext, glanceId)
     }
 
     suspend fun updateAllWidgets(context: Context) {
         val appContext = context.applicationContext
-        runCatching { ExamCountdownWidget().updateAll(appContext) }
-        runCatching { UpcomingClassWidget().updateAll(appContext) }
-        runCatching { AcademicProgressWidget().updateAll(appContext) }
-        runCatching { WidgetRefreshScheduler.scheduleNextBoundaryRefresh(appContext) }
+        updateBestEffort("exam") { ExamCountdownWidget().updateAll(appContext) }
+        updateBestEffort("class") { UpcomingClassWidget().updateAll(appContext) }
+        updateBestEffort("progress") { AcademicProgressWidget().updateAll(appContext) }
+        updateBestEffort("class boundary schedule") {
+            WidgetRefreshScheduler.scheduleNextBoundaryRefresh(appContext)
+        }
     }
 
     fun triggerAsync(context: Context) {
         val appContext = context.applicationContext
         backgroundScope.launch {
             updateAllWidgets(appContext)
+        }
+    }
+
+    private suspend fun updateBestEffort(
+        widget: String,
+        update: suspend () -> Unit
+    ) {
+        try {
+            update()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e("WidgetUpdater", "Failed to update $widget widget", error)
         }
     }
 }

@@ -73,6 +73,7 @@ import com.example.ui.components.CompactToggleRow
 import com.example.ui.theme.ChartTahsiliTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
 
@@ -175,7 +176,8 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
                                 fontSizeLevel = fontSizeLevel,
                                 fontScale = fontScale,
                                 opacityPercent = opacityPercent,
-                                themeMode = themeMode
+                                themeMode = themeMode,
+                                onSaveFailed = { isSaving = false }
                             )
                         }
                     }
@@ -192,10 +194,11 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
         fontSizeLevel: WidgetFontSizeLevel,
         fontScale: Float,
         opacityPercent: Int,
-        themeMode: WidgetThemeMode
+        themeMode: WidgetThemeMode,
+        onSaveFailed: () -> Unit
     ) {
-        if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            runCatching {
+        try {
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 val manager = GlanceAppWidgetManager(this)
                 val glanceId = manager.getGlanceIdBy(appWidgetId)
                 updateAppWidgetState(
@@ -221,9 +224,15 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
                     }
                 }
                 WidgetUpdater.updateSingleProgressWidget(this, glanceId)
+            } else {
+                WidgetUpdater.updateProgressWidgets(this)
             }
-        } else {
-            WidgetUpdater.updateProgressWidgets(this)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            reportWidgetConfigurationFailure(this, "ProgressWidgetConfig", error)
+            onSaveFailed()
+            return
         }
         val resultIntent = Intent().apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
