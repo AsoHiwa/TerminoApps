@@ -478,6 +478,10 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { repository.setOnboardingCompleted(false) }
     }
 
+    fun markSectionGuideSeen(id: String) {
+        viewModelScope.launch { repository.markSectionGuideSeen(id) }
+    }
+
     fun markOcrImportTipSeen() {
         viewModelScope.launch { repository.setOcrImportTipSeen(true) }
     }

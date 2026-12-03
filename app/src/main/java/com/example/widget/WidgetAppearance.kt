@@ -208,8 +208,8 @@ object WidgetVisualRenderer {
 
     fun renderExamGlassBackground(
         opacityPercent: Int,
-        widthPx: Int = 640,
-        heightPx: Int = 300,
+        widthPx: Int = 320,
+        heightPx: Int = 150,
         isDark: Boolean = true
     ): Bitmap {
         val op = opacityPercent.coerceIn(WidgetAppearancePrefs.MIN_OPACITY_PERCENT, 100)
@@ -220,7 +220,7 @@ object WidgetVisualRenderer {
                 renderAuroraGlassBackgroundBitmap(
                     widthPx = widthPx,
                     heightPx = heightPx,
-                    cornerRadiusPx = 46f,
+                    cornerRadiusPx = 23f,
                     baseColors = intArrayOf(
                         applyAlpha(0xFF1A0736.toInt(), alphaFactor),
                         applyAlpha(0xFF4B1248.toInt(), alphaFactor),
@@ -240,14 +240,14 @@ object WidgetVisualRenderer {
                         applyAlpha(0xFFE879F9.toInt(), 0.75f),
                         applyAlpha(0xFF38BDF8.toInt(), 0.45f)
                     ),
-                    sparkleColor = applyAlpha(0xFFFDE68A.toInt(), 0.85f)
+                    sparkleColor = applyAlpha(0xFFFDE68A.toInt(), 0.55f)
                 )
             } else {
                 val lightAlpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f)
                 renderAuroraGlassBackgroundBitmap(
                     widthPx = widthPx,
                     heightPx = heightPx,
-                    cornerRadiusPx = 46f,
+                    cornerRadiusPx = 23f,
                     baseColors = intArrayOf(
                         applyAlpha(0xFFFFF7ED.toInt(), lightAlpha),
                         applyAlpha(0xFFFDF2F8.toInt(), lightAlpha),
@@ -316,8 +316,8 @@ object WidgetVisualRenderer {
 
     fun renderClassGlassBackground(
         opacityPercent: Int,
-        widthPx: Int = 560,
-        heightPx: Int = 380,
+        widthPx: Int = 280,
+        heightPx: Int = 190,
         isDark: Boolean = true
     ): Bitmap {
         val op = opacityPercent.coerceIn(WidgetAppearancePrefs.MIN_OPACITY_PERCENT, 100)
@@ -328,7 +328,7 @@ object WidgetVisualRenderer {
                 renderAuroraGlassBackgroundBitmap(
                     widthPx = widthPx,
                     heightPx = heightPx,
-                    cornerRadiusPx = 46f,
+                    cornerRadiusPx = 23f,
                     baseColors = intArrayOf(
                         applyAlpha(0xFF04122E.toInt(), alphaFactor),
                         applyAlpha(0xFF082E61.toInt(), alphaFactor),
@@ -347,14 +347,14 @@ object WidgetVisualRenderer {
                         applyAlpha(0xFF3B82F6.toInt(), 0.55f),
                         applyAlpha(0xFF38BDF8.toInt(), 0.78f)
                     ),
-                    sparkleColor = applyAlpha(0xFFBAE6FD.toInt(), 0.85f)
+                    sparkleColor = applyAlpha(0xFFBAE6FD.toInt(), 0.55f)
                 )
             } else {
                 val lightAlpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f)
                 renderAuroraGlassBackgroundBitmap(
                     widthPx = widthPx,
                     heightPx = heightPx,
-                    cornerRadiusPx = 46f,
+                    cornerRadiusPx = 23f,
                     baseColors = intArrayOf(
                         applyAlpha(0xFFF0F9FF.toInt(), lightAlpha),
                         applyAlpha(0xFFE0F2FE.toInt(), lightAlpha),
@@ -453,8 +453,8 @@ object WidgetVisualRenderer {
 
     fun renderProgressGlassBackground(
         opacityPercent: Int,
-        widthPx: Int = 560,
-        heightPx: Int = 380,
+        widthPx: Int = 280,
+        heightPx: Int = 190,
         isDark: Boolean = true
     ): Bitmap {
         val op = opacityPercent.coerceIn(WidgetAppearancePrefs.MIN_OPACITY_PERCENT, 100)
@@ -465,7 +465,7 @@ object WidgetVisualRenderer {
                 renderAuroraGlassBackgroundBitmap(
                     widthPx = widthPx,
                     heightPx = heightPx,
-                    cornerRadiusPx = 46f,
+                    cornerRadiusPx = 23f,
                     baseColors = intArrayOf(
                         applyAlpha(0xFF280D57.toInt(), alphaFactor),
                         applyAlpha(0xFF141E5A.toInt(), alphaFactor),
@@ -484,14 +484,14 @@ object WidgetVisualRenderer {
                         applyAlpha(0xFF60A5FA.toInt(), 0.65f),
                         applyAlpha(0xFF22D3EE.toInt(), 0.82f)
                     ),
-                    sparkleColor = applyAlpha(0xFFDDD6FE.toInt(), 0.85f)
+                    sparkleColor = applyAlpha(0xFFDDD6FE.toInt(), 0.55f)
                 )
             } else {
                 val lightAlpha = (0.76f + 0.24f * alphaFactor).coerceAtMost(1f)
                 renderAuroraGlassBackgroundBitmap(
                     widthPx = widthPx,
                     heightPx = heightPx,
-                    cornerRadiusPx = 46f,
+                    cornerRadiusPx = 23f,
                     baseColors = intArrayOf(
                         applyAlpha(0xFFF5F3FF.toInt(), lightAlpha),
                         applyAlpha(0xFFE0F2FE.toInt(), lightAlpha),
@@ -1118,7 +1118,7 @@ object WidgetVisualRenderer {
         val h = heightPx.coerceAtLeast(32)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val strokePad = 2.5f
+        val strokePad = 1.25f
         val rect = RectF(strokePad, strokePad, w - strokePad, h - strokePad)
         val clipPath = Path().apply {
             addRoundRect(rect, cornerRadiusPx, cornerRadiusPx, Path.Direction.CW)
@@ -1216,11 +1216,11 @@ object WidgetVisualRenderer {
             color = sparkleColor
         }
         val sparkles = arrayOf(
-            Triple(0.14f, 0.24f, 2.0f),
-            Triple(0.28f, 0.78f, 1.8f),
-            Triple(0.46f, 0.19f, 1.6f),
-            Triple(0.71f, 0.82f, 1.9f),
-            Triple(0.89f, 0.32f, 1.5f)
+            Triple(0.14f, 0.24f, 1.0f),
+            Triple(0.28f, 0.78f, 0.9f),
+            Triple(0.46f, 0.19f, 0.8f),
+            Triple(0.71f, 0.82f, 0.95f),
+            Triple(0.89f, 0.32f, 0.75f)
         )
         sparkles.forEach { (sx, sy, sr) ->
             canvas.drawCircle(w * sx, h * sy, sr, sparklePaint)
@@ -1231,7 +1231,7 @@ object WidgetVisualRenderer {
         // Luminous gradient border rim
         val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 2.8f
+            strokeWidth = 1.4f
             shader = LinearGradient(
                 0f, 0f, w.toFloat(), h.toFloat(),
                 borderGradient,

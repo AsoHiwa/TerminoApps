@@ -208,6 +208,7 @@ data class AppSettings(
     val usePersianDigits: Boolean = true,
     val fontScale: Float = 1.0f,
     val onboardingCompleted: Boolean = false,
+    val sectionGuideSeenIds: Set<String> = emptySet(),
     val hasAppLockPin: Boolean = false,
     val appLockPinLength: Int = 4,
     val biometricLockEnabled: Boolean = false,

@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
+import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -89,6 +90,17 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
         setResult(RESULT_CANCELED)
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            reportWidgetConfigurationFailure(
+                this,
+                "ClassWidgetConfig",
+                appWidgetId,
+                "widget ID validation",
+                IllegalArgumentException("Missing AppWidget ID")
+            )
+            finish()
+            return
+        }
 
         setContent {
             var selectedFont by remember { mutableStateOf(AppFont.VAZIRMATN) }
@@ -105,31 +117,38 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             LaunchedEffect(appWidgetId) {
-                runCatching {
+                try {
                     val settings = SettingsDataStore(applicationContext).settingsFlow.first()
                     selectedFont = settings.selectedFont
                     appThemeMode = settings.themeMode
-                }
-                if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                    runCatching {
-                        val manager = GlanceAppWidgetManager(this@UpcomingClassWidgetConfigureActivity)
-                        val glanceId = manager.getGlanceIdBy(appWidgetId)
-                        val prefs = getAppWidgetState<Preferences>(
-                            this@UpcomingClassWidgetConfigureActivity,
-                            PreferencesGlanceStateDefinition,
-                            glanceId
-                        )
-                        displayCount = (prefs[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_COUNT]
-                            ?: WidgetAppearancePrefs.DEFAULT_CLASS_DISPLAY_COUNT).coerceIn(1, 3)
-                        displayMode = ClassDisplayMode.fromCode(prefs[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_MODE])
-                        val appearance = WidgetAppearancePrefs.fromPreferences(prefs)
-                        fontSizeLevel = appearance.fontSizeLevel
-                        fontScale = appearance.fontScale
-                        opacityPercent = appearance.bgOpacityPercent
-                        themeMode = appearance.themeMode
-                        showInstructor = prefs[WidgetAppearancePrefs.KEY_CLASS_SHOW_INSTRUCTOR] ?: true
-                        showLocation = prefs[WidgetAppearancePrefs.KEY_CLASS_SHOW_LOCATION] ?: true
-                    }
+                    val manager = GlanceAppWidgetManager(this@UpcomingClassWidgetConfigureActivity)
+                    val glanceId = manager.getGlanceIdBy(appWidgetId)
+                    val prefs = getAppWidgetState<Preferences>(
+                        this@UpcomingClassWidgetConfigureActivity,
+                        PreferencesGlanceStateDefinition,
+                        glanceId
+                    )
+                    displayCount = (prefs[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_COUNT]
+                        ?: WidgetAppearancePrefs.DEFAULT_CLASS_DISPLAY_COUNT).coerceIn(1, 3)
+                    displayMode = ClassDisplayMode.fromCode(prefs[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_MODE])
+                    val appearance = WidgetAppearancePrefs.fromPreferences(prefs)
+                    fontSizeLevel = appearance.fontSizeLevel
+                    fontScale = appearance.fontScale
+                    opacityPercent = appearance.bgOpacityPercent
+                    themeMode = appearance.themeMode
+                    showInstructor = prefs[WidgetAppearancePrefs.KEY_CLASS_SHOW_INSTRUCTOR] ?: true
+                    showLocation = prefs[WidgetAppearancePrefs.KEY_CLASS_SHOW_LOCATION] ?: true
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    reportWidgetConfigurationFailure(
+                        this@UpcomingClassWidgetConfigureActivity,
+                        "ClassWidgetConfig",
+                        appWidgetId,
+                        "load existing settings",
+                        error
+                    )
+                    finish()
                 }
             }
 
@@ -198,40 +217,64 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
         showLocation: Boolean,
         onSaveFailed: () -> Unit
     ) {
+        var savedGlanceId: GlanceId? = null
+        var previousPreferences: Preferences? = null
         try {
-            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                val manager = GlanceAppWidgetManager(this)
-                val glanceId = manager.getGlanceIdBy(appWidgetId)
-                updateAppWidgetState(
-                    context = this,
-                    definition = PreferencesGlanceStateDefinition,
-                    glanceId = glanceId
-                ) { prefs ->
-                    prefs.toMutablePreferences().apply {
-                        this[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_COUNT] = count.coerceIn(1, 3)
-                        this[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_MODE] = displayMode.code
-                        this[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
-                        this[WidgetAppearancePrefs.KEY_FONT_SCALE] = fontScale.coerceIn(
-                            WidgetAppearancePrefs.MIN_FONT_SCALE,
-                            WidgetAppearancePrefs.MAX_FONT_SCALE
-                        )
-                        this[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
-                            WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
-                            WidgetAppearancePrefs.MAX_OPACITY_PERCENT
-                        )
-                        this[WidgetAppearancePrefs.KEY_THEME_MODE] = themeMode.code
-                        this[WidgetAppearancePrefs.KEY_CLASS_SHOW_INSTRUCTOR] = showInstructor
-                        this[WidgetAppearancePrefs.KEY_CLASS_SHOW_LOCATION] = showLocation
-                    }
+            check(appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) { "Missing AppWidget ID" }
+            val manager = GlanceAppWidgetManager(this)
+            val glanceId = manager.getGlanceIdBy(appWidgetId)
+            savedGlanceId = glanceId
+            previousPreferences = getAppWidgetState<Preferences>(
+                this,
+                PreferencesGlanceStateDefinition,
+                glanceId
+            )
+            updateAppWidgetState(
+                context = this,
+                definition = PreferencesGlanceStateDefinition,
+                glanceId = glanceId
+            ) { prefs ->
+                prefs.toMutablePreferences().apply {
+                    this[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_COUNT] = count.coerceIn(1, 3)
+                    this[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_MODE] = displayMode.code
+                    this[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
+                    this[WidgetAppearancePrefs.KEY_FONT_SCALE] = fontScale.coerceIn(
+                        WidgetAppearancePrefs.MIN_FONT_SCALE,
+                        WidgetAppearancePrefs.MAX_FONT_SCALE
+                    )
+                    this[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
+                        WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
+                        WidgetAppearancePrefs.MAX_OPACITY_PERCENT
+                    )
+                    this[WidgetAppearancePrefs.KEY_THEME_MODE] = themeMode.code
+                    this[WidgetAppearancePrefs.KEY_CLASS_SHOW_INSTRUCTOR] = showInstructor
+                    this[WidgetAppearancePrefs.KEY_CLASS_SHOW_LOCATION] = showLocation
                 }
-                WidgetUpdater.updateSingleClassWidget(this, glanceId)
-            } else {
-                WidgetUpdater.updateClassWidgets(this)
             }
+            WidgetUpdater.updateSingleClassWidget(this, glanceId)
         } catch (error: CancellationException) {
+            rollbackAfterFailure(savedGlanceId, previousPreferences, error)
             throw error
         } catch (error: Exception) {
-            reportWidgetConfigurationFailure(this, "ClassWidgetConfig", error)
+            if (!isWidgetIdStillBound(this, appWidgetId)) {
+                reportWidgetConfigurationFailure(
+                    this,
+                    "ClassWidgetConfig",
+                    appWidgetId,
+                    "configuration aborted because the launcher removed this widget",
+                    error
+                )
+                finish()
+                return
+            }
+            rollbackAfterFailure(savedGlanceId, previousPreferences, error)
+            reportWidgetConfigurationFailure(
+                this,
+                "ClassWidgetConfig",
+                appWidgetId,
+                "save or refresh widget",
+                error
+            )
             onSaveFailed()
             return
         }
@@ -240,6 +283,21 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
         }
         setResult(RESULT_OK, resultIntent)
         finish()
+    }
+
+    private suspend fun rollbackAfterFailure(
+        glanceId: GlanceId?,
+        previousPreferences: Preferences?,
+        error: Exception
+    ) {
+        if (glanceId == null || previousPreferences == null) return
+        try {
+            rollbackWidgetConfiguration(this, glanceId, previousPreferences) {
+                WidgetUpdater.updateSingleClassWidget(this, glanceId)
+            }
+        } catch (rollbackError: Exception) {
+            error.addSuppressed(rollbackError)
+        }
     }
 }
 

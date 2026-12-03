@@ -124,6 +124,7 @@ fun SettingsScreen(
     onAddExtendedTerm: (Int) -> Unit = {},
     onAddSummerTerm: (Int?) -> Unit = {},
     onReplayOnboarding: () -> Unit = {},
+    onOpenSectionGuides: () -> Unit = {},
     onOpenAbout: () -> Unit,
     onShowMessage: (String, Boolean) -> Unit
 ) {
@@ -799,6 +800,17 @@ fun SettingsScreen(
         // 7. Help, About Termino & Creator
         item {
             SettingsSectionCard(title = "راهنما، درباره برنامه و سازنده") {
+                OutlinedButton(
+                    onClick = onOpenSectionGuides,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("open_section_guides_button")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("راهنمای مستقل بخش‌های برنامه")
+                }
+
                 OutlinedButton(
                     onClick = onReplayOnboarding,
                     modifier = Modifier

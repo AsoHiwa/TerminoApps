@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.EventNote
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.GridView
@@ -74,6 +75,9 @@ import com.example.ui.screens.GpaSimulatorScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.RemainingCoursesScreen
 import com.example.ui.screens.ScheduleScreen
+import com.example.ui.screens.SectionGuideCatalog
+import com.example.ui.screens.SectionGuideDialog
+import com.example.ui.screens.SectionGuidesScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SmartCourseSelectionScreen
 import com.example.ui.screens.SplashOverlay
@@ -95,6 +99,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object SimulatorRoute
 @Serializable data object StudyTimerRoute
 @Serializable data object SettingsRoute
+@Serializable data object GuidesRoute
 @Serializable data object AboutRoute
 @Serializable data object SmartCourseSelectionRoute
 
@@ -130,6 +135,7 @@ fun ChartAppShell(
     val snackbarHostState = remember { SnackbarHostState() }
     var splashDone by remember { mutableStateOf(false) }
     var showProfilesSheet by remember { mutableStateOf(false) }
+    var selectedGuideId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -200,9 +206,24 @@ fun ChartAppShell(
             currentDestination?.hasRoute(SimulatorRoute::class) == true -> "شبیه‌ساز معدل و هدف"
             currentDestination?.hasRoute(StudyTimerRoute::class) == true -> "تایمر مطالعه"
             currentDestination?.hasRoute(SettingsRoute::class) == true -> "تنظیمات"
+            currentDestination?.hasRoute(GuidesRoute::class) == true -> "راهنمای بخش‌های برنامه"
             currentDestination?.hasRoute(AboutRoute::class) == true -> "درباره ترمینو و سازنده"
             currentDestination?.hasRoute(SmartCourseSelectionRoute::class) == true -> "انتخاب واحد هوشمند"
             else -> "ترمینو (Termino)"
+        }
+        val activeGuideId = when {
+            currentDestination?.hasRoute(DashboardRoute::class) == true -> "dashboard"
+            currentDestination?.hasRoute(CurriculumRoute::class) == true -> "curriculum"
+            currentDestination?.hasRoute(ScheduleRoute::class) == true -> "schedule"
+            currentDestination?.hasRoute(ExamsRoute::class) == true -> "exams"
+            currentDestination?.hasRoute(ToolsHubRoute::class) == true -> "tools"
+            currentDestination?.hasRoute(RemainingRoute::class) == true -> "remaining"
+            currentDestination?.hasRoute(TranscriptRoute::class) == true -> "transcript"
+            currentDestination?.hasRoute(SimulatorRoute::class) == true -> "simulator"
+            currentDestination?.hasRoute(StudyTimerRoute::class) == true -> "study_timer"
+            currentDestination?.hasRoute(SettingsRoute::class) == true -> "settings"
+            currentDestination?.hasRoute(SmartCourseSelectionRoute::class) == true -> "smart_selection"
+            else -> null
         }
 
         val screenWidthDp = LocalConfiguration.current.screenWidthDp
@@ -255,6 +276,19 @@ fun ChartAppShell(
                         if (!isTopLevel) {
                             IconButton(onClick = { navController.navigateUp() }) {
                                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "بازگشت")
+                            }
+                        }
+                    },
+                    actions = {
+                        if (activeGuideId != null) {
+                            IconButton(
+                                onClick = {
+                                    selectedGuideId = activeGuideId
+                                    viewModel.markSectionGuideSeen(activeGuideId)
+                                },
+                                modifier = Modifier.testTag("open_current_section_guide")
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "راهنمای این بخش")
                             }
                         }
                     },
@@ -449,8 +483,18 @@ fun ChartAppShell(
                             onAddExtendedTerm = viewModel::addExtendedTerm,
                             onAddSummerTerm = viewModel::addSummerTerm,
                             onReplayOnboarding = viewModel::replayOnboarding,
+                            onOpenSectionGuides = { navController.navigate(GuidesRoute) },
                             onOpenAbout = { navController.navigate(AboutRoute) },
                             onShowMessage = viewModel::emitMessage
+                        )
+                    }
+                    composable<GuidesRoute> {
+                        SectionGuidesScreen(
+                            seenGuideIds = state.settings.sectionGuideSeenIds,
+                            onOpenGuide = { guide ->
+                                selectedGuideId = guide.id
+                                viewModel.markSectionGuideSeen(guide.id)
+                            }
                         )
                     }
                     composable<AboutRoute> {
@@ -492,6 +536,12 @@ fun ChartAppShell(
                         )
                     }
                 }
+            }
+        }
+
+        selectedGuideId?.let { guideId ->
+            SectionGuideCatalog.find(guideId)?.let { guide ->
+                SectionGuideDialog(guide = guide, onDismiss = { selectedGuideId = null })
             }
         }
 

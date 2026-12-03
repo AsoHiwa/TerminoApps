@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
+import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -89,6 +90,17 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
         setResult(RESULT_CANCELED)
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            reportWidgetConfigurationFailure(
+                this,
+                "ProgressWidgetConfig",
+                appWidgetId,
+                "widget ID validation",
+                IllegalArgumentException("Missing AppWidget ID")
+            )
+            finish()
+            return
+        }
 
         setContent {
             var selectedFont by remember { mutableStateOf(AppFont.VAZIRMATN) }
@@ -105,30 +117,37 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             LaunchedEffect(appWidgetId) {
-                runCatching {
+                try {
                     val settings = SettingsDataStore(applicationContext).settingsFlow.first()
                     selectedFont = settings.selectedFont
                     appThemeMode = settings.themeMode
-                }
-                if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                    runCatching {
-                        val manager = GlanceAppWidgetManager(this@AcademicProgressWidgetConfigureActivity)
-                        val glanceId = manager.getGlanceIdBy(appWidgetId)
-                        val prefs = getAppWidgetState<Preferences>(
-                            this@AcademicProgressWidgetConfigureActivity,
-                            PreferencesGlanceStateDefinition,
-                            glanceId
-                        )
-                        val appearance = WidgetAppearancePrefs.fromPreferences(prefs)
-                        fontSizeLevel = appearance.fontSizeLevel
-                        fontScale = appearance.fontScale
-                        opacityPercent = appearance.bgOpacityPercent
-                        themeMode = appearance.themeMode
-                        showTermGpa = prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_TERM_GPA] ?: true
-                        showCumulativeGpa = prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CUMULATIVE_GPA] ?: true
-                        showPercent = prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_PERCENT] ?: true
-                        showCredits = prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CREDITS] ?: true
-                    }
+                    val manager = GlanceAppWidgetManager(this@AcademicProgressWidgetConfigureActivity)
+                    val glanceId = manager.getGlanceIdBy(appWidgetId)
+                    val prefs = getAppWidgetState<Preferences>(
+                        this@AcademicProgressWidgetConfigureActivity,
+                        PreferencesGlanceStateDefinition,
+                        glanceId
+                    )
+                    val appearance = WidgetAppearancePrefs.fromPreferences(prefs)
+                    fontSizeLevel = appearance.fontSizeLevel
+                    fontScale = appearance.fontScale
+                    opacityPercent = appearance.bgOpacityPercent
+                    themeMode = appearance.themeMode
+                    showTermGpa = prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_TERM_GPA] ?: true
+                    showCumulativeGpa = prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CUMULATIVE_GPA] ?: true
+                    showPercent = prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_PERCENT] ?: true
+                    showCredits = prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CREDITS] ?: true
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    reportWidgetConfigurationFailure(
+                        this@AcademicProgressWidgetConfigureActivity,
+                        "ProgressWidgetConfig",
+                        appWidgetId,
+                        "load existing settings",
+                        error
+                    )
+                    finish()
                 }
             }
 
@@ -197,40 +216,64 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
         themeMode: WidgetThemeMode,
         onSaveFailed: () -> Unit
     ) {
+        var savedGlanceId: GlanceId? = null
+        var previousPreferences: Preferences? = null
         try {
-            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                val manager = GlanceAppWidgetManager(this)
-                val glanceId = manager.getGlanceIdBy(appWidgetId)
-                updateAppWidgetState(
-                    context = this,
-                    definition = PreferencesGlanceStateDefinition,
-                    glanceId = glanceId
-                ) { prefs ->
-                    prefs.toMutablePreferences().apply {
-                        this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_TERM_GPA] = showTermGpa
-                        this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CUMULATIVE_GPA] = showCumulativeGpa
-                        this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_PERCENT] = showPercent
-                        this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CREDITS] = showCredits
-                        this[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
-                        this[WidgetAppearancePrefs.KEY_FONT_SCALE] = fontScale.coerceIn(
-                            WidgetAppearancePrefs.MIN_FONT_SCALE,
-                            WidgetAppearancePrefs.MAX_FONT_SCALE
-                        )
-                        this[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
-                            WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
-                            WidgetAppearancePrefs.MAX_OPACITY_PERCENT
-                        )
-                        this[WidgetAppearancePrefs.KEY_THEME_MODE] = themeMode.code
-                    }
+            check(appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) { "Missing AppWidget ID" }
+            val manager = GlanceAppWidgetManager(this)
+            val glanceId = manager.getGlanceIdBy(appWidgetId)
+            savedGlanceId = glanceId
+            previousPreferences = getAppWidgetState<Preferences>(
+                this,
+                PreferencesGlanceStateDefinition,
+                glanceId
+            )
+            updateAppWidgetState(
+                context = this,
+                definition = PreferencesGlanceStateDefinition,
+                glanceId = glanceId
+            ) { prefs ->
+                prefs.toMutablePreferences().apply {
+                    this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_TERM_GPA] = showTermGpa
+                    this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CUMULATIVE_GPA] = showCumulativeGpa
+                    this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_PERCENT] = showPercent
+                    this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CREDITS] = showCredits
+                    this[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
+                    this[WidgetAppearancePrefs.KEY_FONT_SCALE] = fontScale.coerceIn(
+                        WidgetAppearancePrefs.MIN_FONT_SCALE,
+                        WidgetAppearancePrefs.MAX_FONT_SCALE
+                    )
+                    this[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
+                        WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
+                        WidgetAppearancePrefs.MAX_OPACITY_PERCENT
+                    )
+                    this[WidgetAppearancePrefs.KEY_THEME_MODE] = themeMode.code
                 }
-                WidgetUpdater.updateSingleProgressWidget(this, glanceId)
-            } else {
-                WidgetUpdater.updateProgressWidgets(this)
             }
+            WidgetUpdater.updateSingleProgressWidget(this, glanceId)
         } catch (error: CancellationException) {
+            rollbackAfterFailure(savedGlanceId, previousPreferences, error)
             throw error
         } catch (error: Exception) {
-            reportWidgetConfigurationFailure(this, "ProgressWidgetConfig", error)
+            if (!isWidgetIdStillBound(this, appWidgetId)) {
+                reportWidgetConfigurationFailure(
+                    this,
+                    "ProgressWidgetConfig",
+                    appWidgetId,
+                    "configuration aborted because the launcher removed this widget",
+                    error
+                )
+                finish()
+                return
+            }
+            rollbackAfterFailure(savedGlanceId, previousPreferences, error)
+            reportWidgetConfigurationFailure(
+                this,
+                "ProgressWidgetConfig",
+                appWidgetId,
+                "save or refresh widget",
+                error
+            )
             onSaveFailed()
             return
         }
@@ -239,6 +282,21 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
         }
         setResult(RESULT_OK, resultIntent)
         finish()
+    }
+
+    private suspend fun rollbackAfterFailure(
+        glanceId: GlanceId?,
+        previousPreferences: Preferences?,
+        error: Exception
+    ) {
+        if (glanceId == null || previousPreferences == null) return
+        try {
+            rollbackWidgetConfiguration(this, glanceId, previousPreferences) {
+                WidgetUpdater.updateSingleProgressWidget(this, glanceId)
+            }
+        } catch (rollbackError: Exception) {
+            error.addSuppressed(rollbackError)
+        }
     }
 }
 

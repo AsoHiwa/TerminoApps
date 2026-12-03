@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -20,7 +21,6 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
@@ -64,7 +64,7 @@ class RefreshClassWidgetAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        UpcomingClassWidget().update(context, glanceId)
+        WidgetUpdater.updateSingleClassWidget(context, glanceId)
     }
 }
 
@@ -75,8 +75,7 @@ class UpcomingClassWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(WidgetResponsiveSizes.SUPPORTED)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }
-            .getOrDefault(AppWidgetManager.INVALID_APPWIDGET_ID)
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val isSystemRtl = WidgetVisualRenderer.isHostRtl(context)
         val payload = withContext(Dispatchers.IO) {
             WidgetDataLoader.loadClassWidgetPayload(context, maxCount = 5)
@@ -114,6 +113,15 @@ class UpcomingClassWidget : GlanceAppWidget() {
                 openScheduleIntent = openScheduleIntent
             )
         }
+    }
+
+    override suspend fun onCompositionError(
+        context: Context,
+        glanceId: GlanceId,
+        appWidgetId: Int,
+        throwable: Throwable
+    ) {
+        Log.e("UpcomingClassWidget", "Composition failed for AppWidgetId=$appWidgetId, GlanceId=$glanceId", throwable)
     }
 }
 
@@ -153,8 +161,8 @@ private fun UpcomingClassWidgetContent(
     val fontScale = appearance.fontScale
     val bgBitmap = WidgetVisualRenderer.renderClassGlassBackground(
         opacityPercent = appearance.bgOpacityPercent,
-        widthPx = if (isStrip4x1) 760 else 560,
-        heightPx = if (isStrip4x1) 190 else 380,
+        widthPx = if (isStrip4x1) 380 else 280,
+        heightPx = if (isStrip4x1) 95 else 190,
         isDark = isDark
     )
     val padH = when {
@@ -996,6 +1004,10 @@ private fun Strip4x1ClassLayout(
     }
 }
 
-class UpcomingClassWidgetReceiver : GlanceAppWidgetReceiver() {
+class UpcomingClassWidgetReceiver : SerializedWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = UpcomingClassWidget()
+
+    override suspend fun updateWidgets(context: Context, appWidgetIds: IntArray) {
+        WidgetUpdater.updateClassWidgets(context, appWidgetIds)
+    }
 }

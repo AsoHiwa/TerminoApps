@@ -361,6 +361,7 @@ class AcademicRepository @Inject constructor(
 
     override suspend fun setFontScale(scale: Float) = settingsDataStore.setFontScale(scale)
     override suspend fun setOnboardingCompleted(completed: Boolean) = settingsDataStore.setOnboardingCompleted(completed)
+    override suspend fun markSectionGuideSeen(id: String) = settingsDataStore.markSectionGuideSeen(id)
     override suspend fun setAppLockPin(pin: String?) = settingsDataStore.setAppLockPin(pin)
     override suspend fun verifyAppLockPin(candidatePin: String): Boolean = settingsDataStore.verifyAndMigrateAppLockPin(candidatePin)
     override suspend fun setBiometricLockEnabled(enabled: Boolean) = settingsDataStore.setBiometricLockEnabled(enabled)
