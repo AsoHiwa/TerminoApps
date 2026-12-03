@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -20,7 +21,6 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
@@ -64,7 +64,7 @@ class RefreshProgressWidgetAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        AcademicProgressWidget().update(context, glanceId)
+        WidgetUpdater.updateSingleProgressWidget(context, glanceId)
     }
 }
 
@@ -75,8 +75,7 @@ class AcademicProgressWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(WidgetResponsiveSizes.SUPPORTED)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }
-            .getOrDefault(AppWidgetManager.INVALID_APPWIDGET_ID)
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val isSystemRtl = WidgetVisualRenderer.isHostRtl(context)
         val payload = withContext(Dispatchers.IO) {
             WidgetDataLoader.loadProgressWidgetPayload(context)
@@ -115,6 +114,15 @@ class AcademicProgressWidget : GlanceAppWidget() {
             )
         }
     }
+
+    override suspend fun onCompositionError(
+        context: Context,
+        glanceId: GlanceId,
+        appWidgetId: Int,
+        throwable: Throwable
+    ) {
+        Log.e("AcademicProgressWidget", "Composition failed for AppWidgetId=$appWidgetId, GlanceId=$glanceId", throwable)
+    }
 }
 
 @Composable
@@ -140,8 +148,8 @@ private fun AcademicProgressWidgetContent(
 
     val bgBitmap = WidgetVisualRenderer.renderProgressGlassBackground(
         opacityPercent = appearance.bgOpacityPercent,
-        widthPx = if (isStrip4x1) 760 else 560,
-        heightPx = if (isStrip4x1) 190 else 380,
+        widthPx = if (isStrip4x1) 380 else 280,
+        heightPx = if (isStrip4x1) 95 else 190,
         isDark = isDark
     )
     if (isStrip4x1) {
@@ -1133,6 +1141,10 @@ private fun Strip4x1ProgressLayout(
     }
 }
 
-class AcademicProgressWidgetReceiver : GlanceAppWidgetReceiver() {
+class AcademicProgressWidgetReceiver : SerializedWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = AcademicProgressWidget()
+
+    override suspend fun updateWidgets(context: Context, appWidgetIds: IntArray) {
+        WidgetUpdater.updateProgressWidgets(context, appWidgetIds)
+    }
 }

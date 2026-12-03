@@ -3,9 +3,12 @@ package com.example.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import com.example.domain.calculator.ReminderChannelType
+import com.example.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -80,7 +83,6 @@ class ReminderActionReceiver : BroadcastReceiver() {
 class BootRescheduleReceiver : BroadcastReceiver() {
 
     @Inject lateinit var alarmScheduler: AlarmScheduler
-    @Inject lateinit var widgetRefreshManager: com.example.widget.WidgetRefreshManager
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
@@ -92,8 +94,21 @@ class BootRescheduleReceiver : BroadcastReceiver() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    alarmScheduler.rescheduleAllReminders()
-                    widgetRefreshManager.refreshAllWidgets()
+                    try {
+                        alarmScheduler.rescheduleAllReminders()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Log.e("BootRescheduleReceiver", "Failed to restore reminder alarms", error)
+                    }
+
+                    try {
+                        WidgetUpdater.updateAllWidgets(context.applicationContext)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Log.e("BootRescheduleReceiver", "Failed to refresh widgets after $action", error)
+                    }
                 } finally {
                     pendingResult.finish()
                 }

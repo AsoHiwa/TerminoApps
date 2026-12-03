@@ -71,6 +71,7 @@ interface PreferencesRepository {
     suspend fun setUsePersianDigits(usePersian: Boolean)
     suspend fun setFontScale(scale: Float)
     suspend fun setOnboardingCompleted(completed: Boolean)
+    suspend fun markSectionGuideSeen(id: String)
     suspend fun setAppLockPin(pin: String?)
     suspend fun verifyAppLockPin(candidatePin: String): Boolean
     suspend fun setBiometricLockEnabled(enabled: Boolean)

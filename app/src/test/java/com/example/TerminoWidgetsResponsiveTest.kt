@@ -21,6 +21,10 @@ import com.example.domain.model.StudentProfile
 import com.example.domain.model.TermInfo
 import com.example.domain.model.TermType
 import com.example.domain.model.WeekParity
+import com.example.ui.screens.SectionGuide
+import com.example.ui.screens.SectionGuideCatalog
+import com.example.ui.screens.SectionGuideDialog
+import com.example.ui.screens.SectionGuidesScreen
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
@@ -90,7 +94,12 @@ class TerminoWidgetsResponsiveTest {
 
         assertTrue(ring0.width == 140 && ring15.height == 140)
         assertTrue(progRing.width == 140 && hbar.width > 0 && hbar.height > 0)
-        assertTrue(examLight.width > 0 && classLight.width > 0 && progDark.width > 0 && progLight.width > 0)
+        assertEquals(320, examLight.width)
+        assertEquals(150, examLight.height)
+        assertEquals(280, classLight.width)
+        assertEquals(190, classLight.height)
+        assertEquals(280, progDark.width)
+        assertEquals(190, progLight.height)
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         val fontResIds = listOf(
@@ -175,6 +184,61 @@ class TerminoWidgetsResponsiveTest {
             val responsive = mode as SizeMode.Responsive
             assertEquals(WidgetResponsiveSizes.SUPPORTED, responsive.sizes)
         }
+    }
+
+    @Test
+    fun `all widget providers request a full initial footprint and retain small resize bounds`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val providerXmlIds = listOf(
+            R.xml.exam_countdown_widget_info,
+            R.xml.upcoming_class_widget_info,
+            R.xml.academic_progress_widget_info
+        )
+        val androidNamespace = "http://schemas.android.com/apk/res/android"
+
+        providerXmlIds.forEach { xmlId ->
+            val parser = context.resources.getXml(xmlId)
+            while (parser.eventType != org.xmlpull.v1.XmlPullParser.START_TAG) parser.next()
+            assertEquals(4, parser.getAttributeIntValue(androidNamespace, "targetCellWidth", -1))
+            assertEquals(3, parser.getAttributeIntValue(androidNamespace, "targetCellHeight", -1))
+            assertEquals("250dp", parser.getAttributeValue(androidNamespace, "minWidth"))
+            assertEquals("170dp", parser.getAttributeValue(androidNamespace, "minHeight"))
+            assertEquals("110dp", parser.getAttributeValue(androidNamespace, "minResizeWidth"))
+            assertEquals("40dp", parser.getAttributeValue(androidNamespace, "minResizeHeight"))
+            parser.close()
+        }
+    }
+
+    @Test
+    fun `section guide catalog opens only after selection`() {
+        var selectedGuide: SectionGuide? = null
+        composeRule.setContent {
+            SectionGuidesScreen(
+                seenGuideIds = setOf("dashboard"),
+                onOpenGuide = { selectedGuide = it }
+            )
+        }
+
+        composeRule.onNodeWithTag("section_guide_exams").performClick()
+        composeRule.runOnIdle { assertEquals("exams", selectedGuide?.id) }
+        assertNotNull(SectionGuideCatalog.find("exams"))
+
+        composeRule.setContent {
+            SectionGuideDialog(
+                guide = requireNotNull(SectionGuideCatalog.find("exams")),
+                onDismiss = {}
+            )
+        }
+        composeRule.onNodeWithTag("section_guide_dialog_exams").assertExists()
+    }
+
+    @Test
+    fun `section guide seen state persists across datastore reads`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = SettingsDataStore(context)
+        val guideId = "section-guide-persistence-test"
+        store.markSectionGuideSeen(guideId)
+        assertTrue(SettingsDataStore(context).settingsFlow.first().sectionGuideSeenIds.contains(guideId))
     }
 
     @Test

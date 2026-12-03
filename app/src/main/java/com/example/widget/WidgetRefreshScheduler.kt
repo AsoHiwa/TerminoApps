@@ -89,7 +89,8 @@ object WidgetRefreshScheduler {
     }
 
     fun scheduleAlarmAt(context: Context, triggerAtMillis: Long) {
-        val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            ?: throw IllegalStateException("AlarmManager is unavailable")
         val intent = Intent(context, WidgetBoundaryRefreshReceiver::class.java).apply {
             action = ACTION_WIDGET_BOUNDARY_REFRESH
         }
@@ -106,19 +107,40 @@ object WidgetRefreshScheduler {
         }
         try {
             if (canExact) {
-                manager.setExactAndAllowWhileIdle(AlarmManager.RTC, triggerAtMillis, pi)
+                try {
+                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC, triggerAtMillis, pi)
+                } catch (error: SecurityException) {
+                    Log.w(
+                        "WidgetRefreshScheduler",
+                        "Exact boundary alarm was denied; retrying with an inexact alarm",
+                        error
+                    )
+                    manager.setAndAllowWhileIdle(AlarmManager.RTC, triggerAtMillis, pi)
+                }
             } else {
+                Log.w(
+                    "WidgetRefreshScheduler",
+                    "Exact alarm permission is unavailable; scheduling an inexact boundary refresh"
+                )
                 manager.setAndAllowWhileIdle(AlarmManager.RTC, triggerAtMillis, pi)
             }
-        } catch (_: SecurityException) {
-            manager.setAndAllowWhileIdle(AlarmManager.RTC, triggerAtMillis, pi)
+        } catch (error: RuntimeException) {
+            Log.e("WidgetRefreshScheduler", "Could not schedule widget boundary alarm", error)
+            throw error
         }
     }
 
     private suspend fun loadActiveProfileSchedules(context: Context): List<ClassSchedule> {
-        val entryPoint = runCatching {
+        val entryPoint = try {
             EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java)
-        }.getOrNull()
+        } catch (error: Exception) {
+            Log.w(
+                "WidgetRefreshScheduler",
+                "Hilt widget entry point unavailable; using Room fallback for boundary scheduling",
+                error
+            )
+            null
+        }
         if (entryPoint != null) {
             val settings = entryPoint.settingsDataStore().settingsFlow.first()
             val profiles = entryPoint.academicDao().getAllProfiles()

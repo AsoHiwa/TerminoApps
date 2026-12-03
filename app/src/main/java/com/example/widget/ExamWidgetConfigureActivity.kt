@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
+import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -103,6 +104,17 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
         setResult(RESULT_CANCELED)
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            reportWidgetConfigurationFailure(
+                this,
+                "ExamWidgetConfig",
+                appWidgetId,
+                "widget ID validation",
+                IllegalArgumentException("Missing AppWidget ID")
+            )
+            finish()
+            return
+        }
 
         setContent {
             var selectedFont by remember { mutableStateOf(AppFont.VAZIRMATN) }
@@ -120,32 +132,39 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             LaunchedEffect(appWidgetId) {
-                runCatching {
+                try {
                     val settings = SettingsDataStore(applicationContext).settingsFlow.first()
                     selectedFont = settings.selectedFont
                     appThemeMode = settings.themeMode
-                }
-                if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                    runCatching {
-                        val manager = GlanceAppWidgetManager(this@ExamWidgetConfigureActivity)
-                        val glanceId = manager.getGlanceIdBy(appWidgetId)
-                        val prefs = getAppWidgetState<Preferences>(
-                            this@ExamWidgetConfigureActivity,
-                            PreferencesGlanceStateDefinition,
-                            glanceId
-                        )
-                        selectedCount = (prefs[ExamCountdownWidget.KEY_EXAM_DISPLAY_COUNT]
-                            ?: ExamCountdownWidget.DEFAULT_DISPLAY_COUNT).coerceIn(1, 2)
-                        val appearance = WidgetAppearancePrefs.fromPreferences(prefs)
-                        fontSizeLevel = appearance.fontSizeLevel
-                        fontScale = appearance.fontScale
-                        opacityPercent = appearance.bgOpacityPercent
-                        themeMode = appearance.themeMode
-                        showTime = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_TIME] ?: true
-                        showLocation = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_LOCATION] ?: true
-                        showSeat = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_SEAT] ?: true
-                        showReminderBadge = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_REMINDER_BADGE] ?: true
-                    }
+                    val manager = GlanceAppWidgetManager(this@ExamWidgetConfigureActivity)
+                    val glanceId = manager.getGlanceIdBy(appWidgetId)
+                    val prefs = getAppWidgetState<Preferences>(
+                        this@ExamWidgetConfigureActivity,
+                        PreferencesGlanceStateDefinition,
+                        glanceId
+                    )
+                    selectedCount = (prefs[ExamCountdownWidget.KEY_EXAM_DISPLAY_COUNT]
+                        ?: ExamCountdownWidget.DEFAULT_DISPLAY_COUNT).coerceIn(1, 2)
+                    val appearance = WidgetAppearancePrefs.fromPreferences(prefs)
+                    fontSizeLevel = appearance.fontSizeLevel
+                    fontScale = appearance.fontScale
+                    opacityPercent = appearance.bgOpacityPercent
+                    themeMode = appearance.themeMode
+                    showTime = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_TIME] ?: true
+                    showLocation = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_LOCATION] ?: true
+                    showSeat = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_SEAT] ?: true
+                    showReminderBadge = prefs[WidgetAppearancePrefs.KEY_EXAM_SHOW_REMINDER_BADGE] ?: true
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    reportWidgetConfigurationFailure(
+                        this@ExamWidgetConfigureActivity,
+                        "ExamWidgetConfig",
+                        appWidgetId,
+                        "load existing settings",
+                        error
+                    )
+                    finish()
                 }
             }
 
@@ -218,41 +237,65 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
         showReminderBadge: Boolean,
         onSaveFailed: () -> Unit
     ) {
+        var savedGlanceId: GlanceId? = null
+        var previousPreferences: Preferences? = null
         try {
-            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                val manager = GlanceAppWidgetManager(this)
-                val glanceId = manager.getGlanceIdBy(appWidgetId)
-                updateAppWidgetState(
-                    context = this,
-                    definition = PreferencesGlanceStateDefinition,
-                    glanceId = glanceId
-                ) { prefs ->
-                    prefs.toMutablePreferences().apply {
-                        this[ExamCountdownWidget.KEY_EXAM_DISPLAY_COUNT] = count.coerceIn(1, 2)
-                        this[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
-                        this[WidgetAppearancePrefs.KEY_FONT_SCALE] = fontScale.coerceIn(
-                            WidgetAppearancePrefs.MIN_FONT_SCALE,
-                            WidgetAppearancePrefs.MAX_FONT_SCALE
-                        )
-                        this[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
-                            WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
-                            WidgetAppearancePrefs.MAX_OPACITY_PERCENT
-                        )
-                        this[WidgetAppearancePrefs.KEY_THEME_MODE] = themeMode.code
-                        this[WidgetAppearancePrefs.KEY_EXAM_SHOW_TIME] = showTime
-                        this[WidgetAppearancePrefs.KEY_EXAM_SHOW_LOCATION] = showLocation
-                        this[WidgetAppearancePrefs.KEY_EXAM_SHOW_SEAT] = showSeat
-                        this[WidgetAppearancePrefs.KEY_EXAM_SHOW_REMINDER_BADGE] = showReminderBadge
-                    }
+            check(appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) { "Missing AppWidget ID" }
+            val manager = GlanceAppWidgetManager(this)
+            val glanceId = manager.getGlanceIdBy(appWidgetId)
+            savedGlanceId = glanceId
+            previousPreferences = getAppWidgetState<Preferences>(
+                this,
+                PreferencesGlanceStateDefinition,
+                glanceId
+            )
+            updateAppWidgetState(
+                context = this,
+                definition = PreferencesGlanceStateDefinition,
+                glanceId = glanceId
+            ) { prefs ->
+                prefs.toMutablePreferences().apply {
+                    this[ExamCountdownWidget.KEY_EXAM_DISPLAY_COUNT] = count.coerceIn(1, 2)
+                    this[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
+                    this[WidgetAppearancePrefs.KEY_FONT_SCALE] = fontScale.coerceIn(
+                        WidgetAppearancePrefs.MIN_FONT_SCALE,
+                        WidgetAppearancePrefs.MAX_FONT_SCALE
+                    )
+                    this[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
+                        WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
+                        WidgetAppearancePrefs.MAX_OPACITY_PERCENT
+                    )
+                    this[WidgetAppearancePrefs.KEY_THEME_MODE] = themeMode.code
+                    this[WidgetAppearancePrefs.KEY_EXAM_SHOW_TIME] = showTime
+                    this[WidgetAppearancePrefs.KEY_EXAM_SHOW_LOCATION] = showLocation
+                    this[WidgetAppearancePrefs.KEY_EXAM_SHOW_SEAT] = showSeat
+                    this[WidgetAppearancePrefs.KEY_EXAM_SHOW_REMINDER_BADGE] = showReminderBadge
                 }
-                WidgetUpdater.updateSingleExamWidget(this, glanceId)
-            } else {
-                WidgetUpdater.updateExamWidgets(this)
             }
+            WidgetUpdater.updateSingleExamWidget(this, glanceId)
         } catch (error: CancellationException) {
+            rollbackAfterFailure(savedGlanceId, previousPreferences, error)
             throw error
         } catch (error: Exception) {
-            reportWidgetConfigurationFailure(this, "ExamWidgetConfig", error)
+            if (!isWidgetIdStillBound(this, appWidgetId)) {
+                reportWidgetConfigurationFailure(
+                    this,
+                    "ExamWidgetConfig",
+                    appWidgetId,
+                    "configuration aborted because the launcher removed this widget",
+                    error
+                )
+                finish()
+                return
+            }
+            rollbackAfterFailure(savedGlanceId, previousPreferences, error)
+            reportWidgetConfigurationFailure(
+                this,
+                "ExamWidgetConfig",
+                appWidgetId,
+                "save or refresh widget",
+                error
+            )
             onSaveFailed()
             return
         }
@@ -261,6 +304,21 @@ class ExamWidgetConfigureActivity : ComponentActivity() {
         }
         setResult(RESULT_OK, resultIntent)
         finish()
+    }
+
+    private suspend fun rollbackAfterFailure(
+        glanceId: GlanceId?,
+        previousPreferences: Preferences?,
+        error: Exception
+    ) {
+        if (glanceId == null || previousPreferences == null) return
+        try {
+            rollbackWidgetConfiguration(this, glanceId, previousPreferences) {
+                WidgetUpdater.updateSingleExamWidget(this, glanceId)
+            }
+        } catch (rollbackError: Exception) {
+            error.addSuppressed(rollbackError)
+        }
     }
 }
 

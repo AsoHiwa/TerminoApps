@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -21,7 +22,6 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
@@ -69,7 +69,7 @@ class RefreshExamWidgetAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        ExamCountdownWidget().update(context, glanceId)
+        WidgetUpdater.updateSingleExamWidget(context, glanceId)
     }
 }
 
@@ -95,7 +95,7 @@ class StepExamPageAction : ActionCallback {
                 this[WidgetAppearancePrefs.KEY_EXAM_PAGE_INDEX] = next
             }
         }
-        ExamCountdownWidget().update(context, glanceId)
+        WidgetUpdater.updateSingleExamWidget(context, glanceId)
     }
 }
 
@@ -120,8 +120,7 @@ class ExamCountdownWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(WidgetResponsiveSizes.SUPPORTED)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }
-            .getOrDefault(AppWidgetManager.INVALID_APPWIDGET_ID)
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val isSystemRtl = WidgetVisualRenderer.isHostRtl(context)
         val payload = withContext(Dispatchers.IO) {
             WidgetDataLoader.loadExamWidgetPayload(context, maxCount = 30)
@@ -165,6 +164,15 @@ class ExamCountdownWidget : GlanceAppWidget() {
         }
     }
 
+    override suspend fun onCompositionError(
+        context: Context,
+        glanceId: GlanceId,
+        appWidgetId: Int,
+        throwable: Throwable
+    ) {
+        Log.e("ExamCountdownWidget", "Composition failed for AppWidgetId=$appWidgetId, GlanceId=$glanceId", throwable)
+    }
+
     companion object {
         val KEY_EXAM_DISPLAY_COUNT = WidgetAppearancePrefs.KEY_EXAM_DISPLAY_COUNT
         const val DEFAULT_DISPLAY_COUNT = 1
@@ -198,8 +206,8 @@ private fun ExamCountdownWidgetContent(
     val fontScale = appearance.fontScale
     val bgBitmap = WidgetVisualRenderer.renderExamGlassBackground(
         opacityPercent = appearance.bgOpacityPercent,
-        widthPx = if (isStrip4x1) 760 else 640,
-        heightPx = if (isStrip4x1) 190 else 300,
+        widthPx = if (isStrip4x1) 380 else 320,
+        heightPx = if (isStrip4x1) 95 else 150,
         isDark = isDark
     )
     val showPager = payload.exams.size > 1
@@ -1564,6 +1572,10 @@ private fun EmptyExamAuroraState(
     }
 }
 
-class ExamCountdownWidgetReceiver : GlanceAppWidgetReceiver() {
+class ExamCountdownWidgetReceiver : SerializedWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = ExamCountdownWidget()
+
+    override suspend fun updateWidgets(context: Context, appWidgetIds: IntArray) {
+        WidgetUpdater.updateExamWidgets(context, appWidgetIds)
+    }
 }

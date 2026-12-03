@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.AppFont
@@ -35,6 +36,7 @@ class SettingsDataStore @Inject constructor(
         val USE_PERSIAN_DIGITS = booleanPreferencesKey("use_persian_digits")
         val FONT_SCALE = floatPreferencesKey("font_scale")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val SECTION_GUIDES_SEEN = stringSetPreferencesKey("section_guides_seen")
         val LEGACY_APP_LOCK_PIN = stringPreferencesKey("app_lock_pin")
         val APP_LOCK_PIN_HASH = stringPreferencesKey("app_lock_pin_hash")
         val APP_LOCK_PIN_SALT = stringPreferencesKey("app_lock_pin_salt")
@@ -73,6 +75,7 @@ class SettingsDataStore @Inject constructor(
             usePersianDigits = prefs[Keys.USE_PERSIAN_DIGITS] ?: true,
             fontScale = (prefs[Keys.FONT_SCALE] ?: 1.0f).coerceIn(0.85f, 1.3f),
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            sectionGuideSeenIds = prefs[Keys.SECTION_GUIDES_SEEN] ?: emptySet(),
             hasAppLockPin = hasPin,
             appLockPinLength = pinLength,
             biometricLockEnabled = prefs[Keys.BIOMETRIC_LOCK_ENABLED] ?: false,
@@ -113,6 +116,13 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
         context.settingsDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    suspend fun markSectionGuideSeen(id: String) {
+        require(id.isNotBlank()) { "Section guide ID must not be blank" }
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SECTION_GUIDES_SEEN] = prefs[Keys.SECTION_GUIDES_SEEN].orEmpty() + id
+        }
     }
 
     suspend fun setAppLockPin(pin: String?) {
