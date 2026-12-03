@@ -22,6 +22,8 @@ import android.util.LruCache
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import androidx.datastore.preferences.core.Preferences
@@ -142,6 +144,33 @@ data class WidgetAppearancePrefs(
         }
     }
 }
+
+enum class WidgetSizeClass {
+    STRIP,
+    COMPACT,
+    STANDARD,
+    EXPANDED
+}
+
+object WidgetResponsiveSizes {
+    val SUPPORTED = setOf(
+        DpSize(110.dp, 88.dp),
+        DpSize(200.dp, 48.dp),
+        DpSize(220.dp, 115.dp),
+        DpSize(250.dp, 150.dp),
+        DpSize(290.dp, 175.dp)
+    )
+}
+
+fun resolveWidgetSizeClass(size: DpSize): WidgetSizeClass = when {
+    size.width >= 195.dp && size.height < 90.dp -> WidgetSizeClass.STRIP
+    size.width < 205.dp || size.height < 120.dp -> WidgetSizeClass.COMPACT
+    size.width >= 275.dp && size.height >= 165.dp -> WidgetSizeClass.EXPANDED
+    else -> WidgetSizeClass.STANDARD
+}
+
+fun stripTextWidthDp(width: Dp, reservedWidth: Dp): Int =
+    (width - reservedWidth).coerceAtLeast(48.dp).value.toInt()
 
 object WidgetVisualRenderer {
 

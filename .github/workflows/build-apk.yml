@@ -3,15 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       create_release:
-        description: 'Publish GitHub Release when signing secrets are configured'
+        description: 'Publish a signed GitHub Release'
         required: false
         default: false
         type: boolean
-      release_tag:
-        description: 'Release tag name (e.g. v1.2.0)'
-        required: false
-        default: 'v1.2.0'
-        type: string
 
 permissions:
   contents: write
@@ -29,6 +24,46 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Diagnose Maven repository connectivity
+        shell: bash
+        run: |
+          check_repository() {
+            local url="$1"
+            local host="${url#https://}"
+            local http_code
+            local curl_status
+            host="${host%%/*}"
+
+            echo "::group::Repository connectivity: ${host}"
+            if ! getent ahosts "$host"; then
+              echo "DNS lookup failed for ${host}"
+            fi
+
+            if http_code="$(curl --silent --show-error --location \
+              --connect-timeout 10 --max-time 30 \
+              --output /dev/null --write-out '%{http_code}' "$url")"; then
+              echo "HTTPS request completed: HTTP ${http_code}"
+            else
+              curl_status=$?
+              echo "HTTPS request failed: curl exit ${curl_status}"
+            fi
+            echo "::endgroup::"
+          }
+
+          check_repository 'https://dl.google.com/dl/android/maven2/'
+          check_repository 'https://repo.maven.apache.org/maven2/'
+          check_repository 'https://plugins.gradle.org/m2/'
+
+      - name: Read app version
+        id: app_version
+        run: |
+          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [ -z "$VERSION_NAME" ]; then
+            echo "Could not read app versionName from app/build.gradle.kts"
+            exit 1
+          fi
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+
       - name: Prepare debug keystore
         run: |
           if [ -f debug.keystore.base64 ]; then
@@ -41,7 +76,41 @@ jobs:
           fi
 
       - name: Run unit tests and build debug APK
-        run: gradle :app:testDebugUnitTest assembleDebug --no-daemon --console=plain
+        run: |
+          run_gradle_with_retries() {
+            local attempt=1
+            local status
+            local log_file
+            while true; do
+              log_file="$(mktemp)"
+              if ./gradlew "$@" --no-daemon --console=plain 2>&1 | tee "$log_file"; then
+                status=0
+                rm -f "$log_file"
+                return 0
+              else
+                status=${PIPESTATUS[0]}
+              fi
+              if [ "$attempt" -ge 3 ] || ! grep -Eiq \
+                'Could not (GET|HEAD)|UnknownHostException|Connection timed out|Connection reset|Permission denied: getsockopt|SSLHandshakeException|Temporary failure in name resolution' \
+                "$log_file"; then
+                rm -f "$log_file"
+                return "$status"
+              fi
+              local delay=$((attempt * 15))
+              attempt=$((attempt + 1))
+              echo "Transient repository/network error (exit ${status}); retry ${attempt}/3 in ${delay} seconds."
+              rm -f "$log_file"
+              sleep "$delay"
+            done
+          }
+          chmod +x ./gradlew
+          run_gradle_with_retries :app:testDebugUnitTest
+          run_gradle_with_retries :app:assembleDebug
+
+      - name: Name Debug APK
+        env:
+          APP_VERSION: ${{ steps.app_version.outputs.name }}
+        run: cp app/build/outputs/apk/debug/app-debug.apk "Termino-v${APP_VERSION}-debug.apk"
 
       - name: Upload unit test reports
         if: always()
@@ -54,8 +123,8 @@ jobs:
       - name: Upload Debug APK
         uses: actions/upload-artifact@v6
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: termino-v${{ steps.app_version.outputs.name }}-debug
+          path: Termino-v${{ steps.app_version.outputs.name }}-debug.apk
 
       - name: Check Release signing secrets availability
         id: check_signing
@@ -63,12 +132,18 @@ jobs:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RELEASE_CERT_SHA256: ${{ secrets.RELEASE_CERT_SHA256 }}
+          CREATE_RELEASE: ${{ inputs.create_release }}
         run: |
-          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ] && [ -n "$RELEASE_CERT_SHA256" ]; then
             echo "has_signing=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_signing=false" >> "$GITHUB_OUTPUT"
-            echo "Notice: Skipping Release APK build because KEYSTORE_BASE64, STORE_PASSWORD, or KEY_PASSWORD secret is not configured."
+            if [ "$CREATE_RELEASE" = "true" ]; then
+              echo "A release was requested, but the release keystore, passwords, and expected certificate fingerprint must all be configured."
+              exit 1
+            fi
+            echo "Notice: Skipping Release APK build because release signing secrets are not fully configured."
           fi
 
       - name: Decode Release keystore
@@ -84,7 +159,56 @@ jobs:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle :app:assembleRelease --no-daemon --console=plain
+        run: |
+          run_gradle_with_retries() {
+            local attempt=1
+            local status
+            local log_file
+            while true; do
+              log_file="$(mktemp)"
+              if ./gradlew "$@" --no-daemon --console=plain 2>&1 | tee "$log_file"; then
+                status=0
+                rm -f "$log_file"
+                return 0
+              else
+                status=${PIPESTATUS[0]}
+              fi
+              if [ "$attempt" -ge 3 ] || ! grep -Eiq \
+                'Could not (GET|HEAD)|UnknownHostException|Connection timed out|Connection reset|Permission denied: getsockopt|SSLHandshakeException|Temporary failure in name resolution' \
+                "$log_file"; then
+                rm -f "$log_file"
+                return "$status"
+              fi
+              local delay=$((attempt * 15))
+              attempt=$((attempt + 1))
+              echo "Transient repository/network error (exit ${status}); retry ${attempt}/3 in ${delay} seconds."
+              rm -f "$log_file"
+              sleep "$delay"
+            done
+          }
+          chmod +x ./gradlew
+          run_gradle_with_retries :app:assembleRelease
+
+      - name: Verify Release APK signature
+        if: steps.check_signing.outputs.has_signing == 'true'
+        env:
+          RELEASE_CERT_SHA256: ${{ secrets.RELEASE_CERT_SHA256 }}
+          APP_VERSION: ${{ steps.app_version.outputs.name }}
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ ! -f "$APK" ] || [ -z "$APKSIGNER" ]; then
+            echo "Release APK or Android apksigner was not found."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose "$APK"
+          ACTUAL_CERT="$( "$APKSIGNER" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]' )"
+          EXPECTED_CERT="$(printf '%s' "$RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
+          if [ -z "$ACTUAL_CERT" ] || [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
+            echo "Release APK certificate fingerprint does not match RELEASE_CERT_SHA256."
+            exit 1
+          fi
+          cp "$APK" "Termino-v${APP_VERSION}-release.apk"
 
       - name: Clean up temporary Release keystore
         if: always()
@@ -94,16 +218,14 @@ jobs:
         if: steps.check_signing.outputs.has_signing == 'true'
         uses: actions/upload-artifact@v6
         with:
-          name: app-release
-          path: app/build/outputs/apk/release/*.apk
+          name: termino-v${{ steps.app_version.outputs.name }}-release
+          path: Termino-v${{ steps.app_version.outputs.name }}-release.apk
 
       - name: Publish GitHub Release
         if: steps.check_signing.outputs.has_signing == 'true' && inputs.create_release == true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag || 'v1.2.0' }}
-          name: "Termino ${{ inputs.release_tag || 'v1.2.0' }}"
-          files: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/apk/debug/*.apk
+          tag_name: v${{ steps.app_version.outputs.name }}
+          name: "Termino v${{ steps.app_version.outputs.name }}"
+          files: Termino-v${{ steps.app_version.outputs.name }}-release.apk
           generate_release_notes: true

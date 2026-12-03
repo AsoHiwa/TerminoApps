@@ -7,7 +7,6 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -73,14 +72,7 @@ class AcademicProgressWidget : GlanceAppWidget() {
 
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
-    override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(110.dp, 88.dp),
-            DpSize(200.dp, 48.dp),
-            DpSize(220.dp, 115.dp),
-            DpSize(290.dp, 175.dp)
-        )
-    )
+    override val sizeMode: SizeMode = SizeMode.Responsive(WidgetResponsiveSizes.SUPPORTED)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }
@@ -140,9 +132,10 @@ private fun AcademicProgressWidgetContent(
 ) {
     val context = LocalContext.current
     val size = LocalSize.current
-    val isStrip4x1 = size.width >= 195.dp && size.height < 90.dp
-    val isCompact = !isStrip4x1 && (size.width < 205.dp || size.height < 120.dp)
-    val isExpanded = size.width >= 275.dp && size.height >= 175.dp
+    val sizeClass = resolveWidgetSizeClass(size)
+    val isStrip4x1 = sizeClass == WidgetSizeClass.STRIP
+    val isCompact = sizeClass == WidgetSizeClass.COMPACT
+    val isExpanded = sizeClass == WidgetSizeClass.EXPANDED
     val fontScale = appearance.fontScale
 
     val bgBitmap = WidgetVisualRenderer.renderProgressGlassBackground(
@@ -224,11 +217,13 @@ private fun AcademicProgressWidgetContent(
                 context = context,
                 payload = payload,
                 showTermGpa = showTermGpa,
+                showCumulativeGpa = showCumulativeGpa,
                 showPercent = showPercent,
                 appearance = appearance,
                 isDark = isDark,
                 isSystemRtl = isSystemRtl,
-                fontScale = fontScale
+                fontScale = fontScale,
+                useWideLayout = size.width >= 195.dp
             )
         } else {
             // Two balanced GPA cards side-by-side + bottom wide progress bar card
@@ -307,16 +302,85 @@ private fun CompactProgressCard(
     context: Context,
     payload: ProgressWidgetPayload,
     showTermGpa: Boolean,
+    showCumulativeGpa: Boolean,
     showPercent: Boolean,
     appearance: WidgetAppearancePrefs,
     isDark: Boolean,
     isSystemRtl: Boolean,
-    fontScale: Float
+    fontScale: Float,
+    useWideLayout: Boolean
 ) {
     val cardBmp = WidgetVisualRenderer.renderTermGpaGlowCardBitmap(
         opacityPercent = appearance.bgOpacityPercent,
         isDark = isDark
     )
+    if (useWideLayout) {
+        val showFallbackTerm = !showTermGpa && !showCumulativeGpa && !showPercent
+        val progressPercent = payload.progressPercent.roundToInt().coerceIn(0, 100)
+        Column(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .background(ImageProvider(cardBmp))
+                .padding(horizontal = 5.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .defaultWeight(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (showTermGpa || showFallbackTerm) {
+                    CompactProgressMetric(
+                        context = context,
+                        payload = payload,
+                        label = "معدل ترم",
+                        value = DigitFormatter.formatGpa(payload.currentTermGpa, payload.usePersianDigits),
+                        isDark = isDark,
+                        fontScale = fontScale,
+                        modifier = GlanceModifier.defaultWeight()
+                    )
+                }
+                if (showCumulativeGpa) {
+                    CompactProgressMetric(
+                        context = context,
+                        payload = payload,
+                        label = "معدل کل",
+                        value = DigitFormatter.formatGpa(payload.cumulativeGpa, payload.usePersianDigits),
+                        isDark = isDark,
+                        fontScale = fontScale,
+                        modifier = GlanceModifier.defaultWeight()
+                    )
+                }
+                if (showPercent) {
+                    CompactProgressMetric(
+                        context = context,
+                        payload = payload,
+                        label = "پیشرفت",
+                        value = "${DigitFormatter.formatNumber(progressPercent, payload.usePersianDigits)}٪",
+                        isDark = isDark,
+                        fontScale = fontScale,
+                        modifier = GlanceModifier.defaultWeight()
+                    )
+                }
+            }
+            if (showPercent) {
+                val barBmp = WidgetVisualRenderer.renderThickGradientProgressBarBitmap(
+                    fraction = (payload.progressPercent / 100.0).toFloat(),
+                    widthPx = 220,
+                    heightPx = 12,
+                    isDark = isDark
+                )
+                Image(
+                    provider = ImageProvider(barBmp),
+                    contentDescription = "نوار پیشرفت",
+                    modifier = GlanceModifier.fillMaxWidth().height(5.dp)
+                )
+            }
+        }
+        return
+    }
+
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -325,15 +389,19 @@ private fun CompactProgressCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        val primaryGpa = if (showTermGpa && payload.currentTermGpa != null) {
-            payload.currentTermGpa
-        } else {
-            payload.cumulativeGpa
+        val useTermGpa = showTermGpa && payload.currentTermGpa != null
+        val useCumulativeGpa = !useTermGpa && showCumulativeGpa && payload.cumulativeGpa != null
+        val primaryGpa = when {
+            useTermGpa -> payload.currentTermGpa
+            useCumulativeGpa -> payload.cumulativeGpa
+            payload.currentTermGpa != null -> payload.currentTermGpa
+            else -> payload.cumulativeGpa
         }
-        val primaryLabel = if (showTermGpa && payload.currentTermGpa != null) {
-            "معدل ${payload.currentTermLabel}"
-        } else {
-            "معدل کل"
+        val primaryLabel = when {
+            useTermGpa -> "معدل ${payload.currentTermLabel}"
+            useCumulativeGpa -> "معدل کل"
+            payload.currentTermGpa != null -> "معدل ${payload.currentTermLabel}"
+            else -> "معدل کل"
         }
         val gpaText = DigitFormatter.formatGpa(primaryGpa, payload.usePersianDigits)
         val gpaBmp = WidgetVisualRenderer.renderFontTextBitmap(
@@ -375,6 +443,48 @@ private fun CompactProgressCard(
                 modifier = GlanceModifier.fillMaxWidth().height(8.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun CompactProgressMetric(
+    context: Context,
+    payload: ProgressWidgetPayload,
+    label: String,
+    value: String,
+    isDark: Boolean,
+    fontScale: Float,
+    modifier: GlanceModifier
+) {
+    val valueBitmap = WidgetVisualRenderer.renderFontTextBitmap(
+        context = context,
+        text = value,
+        appFont = payload.selectedFont,
+        textSizeSp = (14f * fontScale).coerceIn(12f, 17f),
+        colorArgb = (if (isDark) Color.White else Color(0xFF0F172A)).toArgb(),
+        isBold = true,
+        maxWidthDp = 60,
+        centered = true
+    )
+    Column(
+        modifier = modifier.padding(horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(
+                color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)),
+                fontSize = (9f * fontScale).coerceIn(8f, 11f).sp,
+                textAlign = TextAlign.Center
+            ),
+            maxLines = 1
+        )
+        Image(
+            provider = ImageProvider(valueBitmap),
+            contentDescription = value,
+            modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+        )
     }
 }
 
@@ -944,7 +1054,7 @@ private fun Strip4x1ProgressLayout(
             ) {
                 Text(
                     text = "معدل ترم",
-                    style = TextStyle(color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)), fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)), fontSize = (8.5f * fontScale).coerceIn(8f, 10f).sp, fontWeight = FontWeight.Medium),
                     maxLines = 1
                 )
                 Image(provider = ImageProvider(termBmp), contentDescription = termGpaStr, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
@@ -961,7 +1071,7 @@ private fun Strip4x1ProgressLayout(
             ) {
                 Text(
                     text = "معدل کل",
-                    style = TextStyle(color = ColorProvider(if (isDark) Color(0xFFC7D2FE) else Color(0xFF4338CA)), fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(color = ColorProvider(if (isDark) Color(0xFFC7D2FE) else Color(0xFF4338CA)), fontSize = (8.5f * fontScale).coerceIn(8f, 10f).sp, fontWeight = FontWeight.Medium),
                     maxLines = 1
                 )
                 Image(provider = ImageProvider(cumBmp), contentDescription = cumGpaStr, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
@@ -972,20 +1082,17 @@ private fun Strip4x1ProgressLayout(
                 modifier = mod
                     .fillMaxHeight()
                     .background(ImageProvider(tileBmp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                    .padding(horizontal = 3.dp, vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "پیشرفت ",
-                        style = TextStyle(color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)), fontSize = (9.5f * fontScale).coerceIn(8.5f, 12f).sp),
-                        maxLines = 1
-                    )
-                    Image(provider = ImageProvider(pctBmp), contentDescription = pctStr, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
-                }
-                Spacer(modifier = GlanceModifier.height(2.dp))
-                Image(provider = ImageProvider(barBmp), contentDescription = "پیشرفت واحدها", modifier = GlanceModifier.fillMaxWidth().height(7.dp))
+                Text(
+                    text = "پیشرفت",
+                    style = TextStyle(color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)), fontSize = (8.5f * fontScale).coerceIn(8f, 10.5f).sp),
+                    maxLines = 1
+                )
+                Image(provider = ImageProvider(pctBmp), contentDescription = pctStr, modifier = GlanceModifier.wrapContentWidth().wrapContentHeight())
+                Image(provider = ImageProvider(barBmp), contentDescription = "پیشرفت واحدها", modifier = GlanceModifier.fillMaxWidth().height(5.dp))
             }
         }
 

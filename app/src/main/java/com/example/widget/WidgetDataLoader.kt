@@ -1,6 +1,7 @@
 package com.example.widget
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Room
 import com.example.data.local.dao.AcademicDao
 import com.example.data.local.database.AcademicDatabase
@@ -60,7 +61,7 @@ object WidgetDataLoader {
 
     suspend fun loadExamWidgetPayload(context: Context, maxCount: Int = 30): ExamWidgetPayload {
         return withDaoAndStore(context) { dao, settingsStore ->
-            val settings = runCatching { settingsStore.settingsFlow.first() }.getOrNull()
+            val settings = settingsStore.settingsFlow.first()
             val usePersian = settings?.usePersianDigits ?: true
             val font = settings?.selectedFont ?: AppFont.VAZIRMATN
             val remindersEnabled = settings?.reminderSettings?.examRemindersEnabled ?: true
@@ -99,7 +100,7 @@ object WidgetDataLoader {
 
     suspend fun loadClassWidgetPayload(context: Context, maxCount: Int = 5): ClassWidgetPayload {
         return withDaoAndStore(context) { dao, settingsStore ->
-            val settings = runCatching { settingsStore.settingsFlow.first() }.getOrNull()
+            val settings = settingsStore.settingsFlow.first()
             val usePersian = settings?.usePersianDigits ?: true
             val font = settings?.selectedFont ?: AppFont.VAZIRMATN
             val profiles = dao.getAllProfiles()
@@ -148,7 +149,7 @@ object WidgetDataLoader {
 
     suspend fun loadProgressWidgetPayload(context: Context): ProgressWidgetPayload {
         return withDaoAndStore(context) { dao, settingsStore ->
-            val settings = runCatching { settingsStore.settingsFlow.first() }.getOrNull()
+            val settings = settingsStore.settingsFlow.first()
             val usePersian = settings?.usePersianDigits ?: true
             val font = settings?.selectedFont ?: AppFont.VAZIRMATN
             val profiles = dao.getAllProfiles()
@@ -222,9 +223,12 @@ object WidgetDataLoader {
         crossinline block: suspend (AcademicDao, SettingsDataStore) -> T
     ): T {
         val appContext = context.applicationContext
-        val entryPoint = runCatching {
+        val entryPoint = try {
             EntryPointAccessors.fromApplication(appContext, WidgetEntryPoint::class.java)
-        }.getOrNull()
+        } catch (error: Exception) {
+            Log.w("WidgetDataLoader", "Hilt widget entry point unavailable; using Room fallback", error)
+            null
+        }
 
         if (entryPoint != null) {
             return block(entryPoint.academicDao(), entryPoint.settingsDataStore())

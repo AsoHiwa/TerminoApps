@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import androidx.room.Room
 import com.example.data.local.database.AcademicDatabase
 import com.example.data.local.entity.toDomain
@@ -13,6 +14,7 @@ import com.example.data.local.preferences.SettingsDataStore
 import com.example.domain.calendar.JalaliCalendar
 import com.example.domain.model.ClassSchedule
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -74,7 +76,14 @@ object WidgetRefreshScheduler {
 
     suspend fun scheduleNextBoundaryRefresh(context: Context) {
         val appContext = context.applicationContext
-        val schedules = runCatching { loadActiveProfileSchedules(appContext) }.getOrDefault(emptyList())
+        val schedules = try {
+            loadActiveProfileSchedules(appContext)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e("WidgetRefreshScheduler", "Could not load schedules for boundary refresh", error)
+            emptyList()
+        }
         val triggerAt = computeNextRefreshMillis(schedules)
         scheduleAlarmAt(appContext, triggerAt)
     }
@@ -111,7 +120,7 @@ object WidgetRefreshScheduler {
             EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java)
         }.getOrNull()
         if (entryPoint != null) {
-            val settings = runCatching { entryPoint.settingsDataStore().settingsFlow.first() }.getOrNull()
+            val settings = entryPoint.settingsDataStore().settingsFlow.first()
             val profiles = entryPoint.academicDao().getAllProfiles()
             if (profiles.isEmpty()) return emptyList()
             val activeId = settings?.activeProfileId ?: profiles.first().id
@@ -122,7 +131,7 @@ object WidgetRefreshScheduler {
             .addMigrations(AcademicDatabase.MIGRATION_1_2, AcademicDatabase.MIGRATION_2_3)
             .build()
         return try {
-            val settings = runCatching { SettingsDataStore(context).settingsFlow.first() }.getOrNull()
+            val settings = SettingsDataStore(context).settingsFlow.first()
             val profiles = db.academicDao().getAllProfiles()
             if (profiles.isEmpty()) emptyList() else {
                 val activeId = settings?.activeProfileId ?: profiles.first().id
