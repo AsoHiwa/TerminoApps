@@ -115,7 +115,7 @@ class AcademicProgressWidget : GlanceAppWidget() {
         }
     }
 
-    override suspend fun onCompositionError(
+    override fun onCompositionError(
         context: Context,
         glanceId: GlanceId,
         appWidgetId: Int,
