@@ -16,7 +16,7 @@ data class BackupPayload(
     val settingsSnapshot: BackupSettingsSnapshot? = null
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 2
+        const val CURRENT_SCHEMA_VERSION = 3
     }
 }
 
@@ -103,7 +103,8 @@ data class BackupSchedule(
     val endMinutes: Int,
     val location: String = "",
     val instructor: String = "",
-    val weekParity: String = WeekParity.ALL.name
+    val weekParity: String = WeekParity.ALL.name,
+    val specificEpochDay: Long? = null
 )
 
 @Serializable

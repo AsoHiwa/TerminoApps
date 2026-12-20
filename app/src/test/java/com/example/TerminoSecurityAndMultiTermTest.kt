@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import android.net.Uri
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -49,6 +50,87 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class TerminoSecurityAndMultiTermTest {
+
+    @Test
+    fun `extended terms are gated in DAO and course insertion cannot bypass progression`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AcademicDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = db.academicDao()
+            dao.insertProfile(StudentProfileEntity(firstName = "Test"))
+            val baseCourses = (1..4).map { term ->
+                CourseEntity(
+                    profileId = 1L,
+                    name = "Course $term",
+                    type = CourseType.GENERAL,
+                    credits = 1,
+                    recommendedTerm = term,
+                    actualTerm = term,
+                    status = CourseStatus.IN_PROGRESS,
+                    attemptCount = 1
+                )
+            }
+            baseCourses.forEach { dao.insertCourse(it) }
+
+            var termFiveRejected = false
+            try {
+                dao.insertTerm(TermEntity(profileId = 1L, termNumber = 5, code = "071", title = "Term 5"))
+            } catch (_: IllegalStateException) {
+                termFiveRejected = true
+            }
+            assertTrue(termFiveRejected)
+
+            var courseInsertRejected = false
+            try {
+                dao.insertCourse(
+                    CourseEntity(
+                        profileId = 1L,
+                        name = "Bypass",
+                        type = CourseType.GENERAL,
+                        credits = 1,
+                        recommendedTerm = 5,
+                        actualTerm = 5,
+                        status = CourseStatus.PASSED,
+                        attemptCount = 1
+                    )
+                )
+            } catch (_: IllegalStateException) {
+                courseInsertRejected = true
+            }
+            assertTrue(courseInsertRejected)
+
+            dao.getCourses(1L).forEach { dao.updateCourse(it.copy(status = CourseStatus.PASSED, grade = 12.0)) }
+            dao.insertTerm(TermEntity(profileId = 1L, termNumber = 5, code = "071", title = "Term 5"))
+
+            var termSixRejected = false
+            try {
+                dao.insertTerm(TermEntity(profileId = 1L, termNumber = 6, code = "072", title = "Term 6"))
+            } catch (_: IllegalStateException) {
+                termSixRejected = true
+            }
+            assertTrue(termSixRejected)
+
+            dao.insertCourse(
+                CourseEntity(
+                    profileId = 1L,
+                    name = "Term 5 completion",
+                    type = CourseType.GENERAL,
+                    credits = 1,
+                    recommendedTerm = 5,
+                    actualTerm = 5,
+                    status = CourseStatus.PASSED,
+                    grade = 12.0,
+                    attemptCount = 1
+                )
+            )
+            dao.insertTerm(TermEntity(profileId = 1L, termNumber = 6, code = "072", title = "Term 6"))
+            assertEquals(listOf(5, 6), dao.getTerms(1L).map { it.termNumber })
+        } finally {
+            db.close()
+        }
+    }
 
     @Test
     fun `PinSecurityManager hashes with unique random salt and verifies in constant time`() {
@@ -236,7 +318,12 @@ class TerminoSecurityAndMultiTermTest {
         rawHelper.close()
 
         val migratedDb = Room.databaseBuilder(context, AcademicDatabase::class.java, dbName)
-            .addMigrations(AcademicDatabase.MIGRATION_1_2, AcademicDatabase.MIGRATION_2_3)
+            .addMigrations(
+                AcademicDatabase.MIGRATION_1_2,
+                AcademicDatabase.MIGRATION_2_3,
+                AcademicDatabase.MIGRATION_3_4
+            )
+            .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
             .allowMainThreadQueries()
             .build()
         try {
@@ -245,6 +332,22 @@ class TerminoSecurityAndMultiTermTest {
             assertEquals(1, terms.size)
             assertEquals(TermType.REGULAR, terms.first().termType)
 
+            // Complete the missing preceding terms before adding Term 5.
+            (2..4).forEach { termNumber ->
+                dao.insertCourse(
+                    CourseEntity(
+                        profileId = 1L,
+                        name = "درس ترم $termNumber",
+                        type = CourseType.GENERAL,
+                        credits = 1,
+                        recommendedTerm = termNumber,
+                        actualTerm = termNumber,
+                        status = CourseStatus.PASSED,
+                        grade = 12.0,
+                        attemptCount = 1
+                    )
+                )
+            }
             // Add Term 5 (EXTENDED) and Summer term (063)
             dao.insertTerm(TermEntity(profileId = 1L, termNumber = 5, code = "071", title = "۰۷۱ – سنوات اضافه ۱", termType = TermType.EXTENDED))
             dao.insertTerm(TermEntity(profileId = 1L, termNumber = 7, code = "063", title = "۰۶۳ – تابستان ۱۴۰۷", termType = TermType.SUMMER))
@@ -293,10 +396,28 @@ class TerminoSecurityAndMultiTermTest {
             dao.insertTerms(
                 listOf(
                     TermEntity(profileId = pid, termNumber = 1, code = "051", title = "۰۵۱", termType = TermType.REGULAR),
+                    TermEntity(profileId = pid, termNumber = 2, code = "052", title = "۰۵۲", termType = TermType.REGULAR),
+                    TermEntity(profileId = pid, termNumber = 3, code = "053", title = "۰۵۳", termType = TermType.REGULAR),
+                    TermEntity(profileId = pid, termNumber = 4, code = "054", title = "۰۵۴", termType = TermType.REGULAR),
                     TermEntity(profileId = pid, termNumber = 5, code = "071", title = "سنوات ۱", termType = TermType.EXTENDED),
                     TermEntity(profileId = pid, termNumber = 7, code = "063", title = "تابستان", termType = TermType.SUMMER)
                 )
             )
+            (1..4).forEach { termNumber ->
+                dao.insertCourse(
+                    CourseEntity(
+                        profileId = pid,
+                        name = "درس ترم $termNumber",
+                        type = CourseType.GENERAL,
+                        credits = 1,
+                        recommendedTerm = termNumber,
+                        actualTerm = termNumber,
+                        status = CourseStatus.PASSED,
+                        grade = 12.0,
+                        attemptCount = 1
+                    )
+                )
+            }
             dao.insertCourse(
                 CourseEntity(
                     profileId = pid,
@@ -343,7 +464,7 @@ class TerminoSecurityAndMultiTermTest {
             dao.deleteAllProfiles()
             assertTrue(dao.getAllProfiles().isEmpty())
             val restoreRes = manager.restoreJsonBackup(backupFile.readText(Charsets.UTF_8))
-            assertTrue(restoreRes.isSuccess)
+            assertTrue(restoreRes.exceptionOrNull()?.message ?: "Restore failed", restoreRes.isSuccess)
             val restoredProfiles = dao.getAllProfiles()
             assertEquals(1, restoredProfiles.size)
             assertEquals("آرش", restoredProfiles.first().firstName)
@@ -353,8 +474,8 @@ class TerminoSecurityAndMultiTermTest {
             assertTrue(restoredTerms.any { it.termType == TermType.EXTENDED && it.termNumber == 5 })
             assertTrue(restoredTerms.any { it.termType == TermType.SUMMER && it.termNumber == 7 })
             val restoredCourses = dao.getCourses(restoredProfiles.first().id)
-            assertEquals(1, restoredCourses.size)
-            assertEquals(5, restoredCourses.first().actualTerm)
+            assertEquals(5, restoredCourses.size)
+            assertTrue(restoredCourses.any { it.actualTerm == 5 })
 
             // Verify legacy "SAHEL" font and "EMERALD" theme names migrate gracefully
             val legacyFontJson = savedJson

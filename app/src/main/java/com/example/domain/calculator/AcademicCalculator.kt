@@ -1,5 +1,6 @@
 package com.example.domain.calculator
 
+import com.example.domain.calendar.JalaliCalendar
 import com.example.domain.model.CategoryProgress
 import com.example.domain.model.ClassSchedule
 import com.example.domain.model.Course
@@ -278,8 +279,23 @@ object AcademicCalculator {
             for (j in i + 1 until schedules.size) {
                 val a = schedules[i]
                 val b = schedules[j]
-                if (a.dayOfWeek != b.dayOfWeek) continue
+                val sameOccurrenceDay = when {
+                    a.specificEpochDay != null && b.specificEpochDay != null ->
+                        a.specificEpochDay == b.specificEpochDay
+                    a.specificEpochDay != null ->
+                        JalaliCalendar.toIranianDayIndex(
+                            LocalDate.ofEpochDay(a.specificEpochDay).dayOfWeek
+                        ) == b.dayOfWeek
+                    b.specificEpochDay != null ->
+                        JalaliCalendar.toIranianDayIndex(
+                            LocalDate.ofEpochDay(b.specificEpochDay).dayOfWeek
+                        ) == a.dayOfWeek
+                    else -> a.dayOfWeek == b.dayOfWeek
+                }
+                if (!sameOccurrenceDay) continue
                 val parityOverlaps = a.weekParity == WeekParity.ALL ||
+                    a.specificEpochDay != null ||
+                    b.specificEpochDay != null ||
                     b.weekParity == WeekParity.ALL ||
                     a.weekParity == b.weekParity
                 if (!parityOverlaps) continue

@@ -241,7 +241,8 @@ object WidgetDataLoader {
         )
             .addMigrations(
                 AcademicDatabase.MIGRATION_1_2,
-                AcademicDatabase.MIGRATION_2_3
+                AcademicDatabase.MIGRATION_2_3,
+                AcademicDatabase.MIGRATION_3_4
             )
             .build()
         return try {

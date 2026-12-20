@@ -75,11 +75,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.domain.calendar.DigitFormatter
 import com.example.domain.calendar.JalaliCalendar
+import com.example.domain.calendar.JalaliDate
 import com.example.domain.model.ClassSchedule
 import com.example.domain.model.Course
 import com.example.domain.model.WeekParity
 import com.example.ui.components.ConfirmDeleteDialog
 import com.example.ui.components.EmptyStateCard
+import com.example.ui.components.JalaliDatePickerDialog
 import com.example.ui.components.TerminoAddFab
 import com.example.ui.components.TerminoDeleteButton
 import com.example.ui.components.TerminoEditButton
@@ -123,10 +125,15 @@ fun ScheduleScreen(
         state.schedules.filter { s ->
             val dayOk = when (selectedDayFilter) {
                 null -> includeFridayInWeek || s.dayOfWeek != 6
-                -1 -> s.dayOfWeek == todayDayIdx
+                -1 -> if (s.specificEpochDay != null) {
+                    s.specificEpochDay == LocalDate.now().toEpochDay()
+                } else {
+                    s.dayOfWeek == todayDayIdx
+                }
                 else -> s.dayOfWeek == selectedDayFilter
             }
             val parityOk = selectedWeekParity == WeekParity.ALL ||
+                s.specificEpochDay != null ||
                 s.weekParity == WeekParity.ALL ||
                 s.weekParity == selectedWeekParity
             dayOk && parityOk
@@ -559,6 +566,14 @@ private fun ScheduleCard(
                     }
                 }
                 Text(courseName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                schedule.specificEpochDay?.let { epochDay ->
+                    val date = JalaliCalendar.toJalali(LocalDate.ofEpochDay(epochDay))
+                    Text(
+                        "کلاس جبرانی • ${JalaliCalendar.formatJalaliWithMonthName(date, usePersian)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (schedule.location.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -607,11 +622,19 @@ private fun ScheduleEditorDialog(
         )
     }
     var weekParity by remember { mutableStateOf(initial?.weekParity ?: WeekParity.ALL) }
+    var isOneOff by remember(initial) { mutableStateOf(initial?.isOneOff == true) }
+    var selectedJalaliDate by remember(initial) {
+        mutableStateOf(
+            initial?.specificEpochDay?.let { JalaliCalendar.toJalali(LocalDate.ofEpochDay(it)) }
+                ?: JalaliCalendar.toJalali(LocalDate.now())
+        )
+    }
+    var showDatePicker by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "افزودن جلسه کلاسی" else "ویرایش جلسه کلاسی") },
+        title = { Text(if (initial == null) "افزودن کلاس" else "ویرایش کلاس") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -649,14 +672,30 @@ private fun ScheduleEditorDialog(
                     }
                 }
 
-                Text("روز هفته", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (0..6).forEach { idx ->
-                        FilterChip(
-                            selected = dayOfWeek == idx,
-                            onClick = { dayOfWeek = idx },
-                            label = { Text(JalaliCalendar.dayName(idx), style = MaterialTheme.typography.labelSmall) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("کلاس جبرانیِ یک‌روزه", style = MaterialTheme.typography.labelLarge)
+                    TerminoSwitch(checked = isOneOff, onCheckedChange = { isOneOff = it })
+                }
+                if (isOneOff) {
+                    OutlinedButton(onClick = { showDatePicker = true }) {
+                        Text(
+                            "تاریخ: ${JalaliCalendar.formatJalaliWithMonthName(selectedJalaliDate, usePersian)}"
                         )
+                    }
+                } else {
+                    Text("روز هفته", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (0..6).forEach { idx ->
+                            FilterChip(
+                                selected = dayOfWeek == idx,
+                                onClick = { dayOfWeek = idx },
+                                label = { Text(JalaliCalendar.dayName(idx), style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
                     }
                 }
 
@@ -686,14 +725,16 @@ private fun ScheduleEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("وضعیت هفته", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WeekParity.entries.forEach { p ->
-                        FilterChip(
-                            selected = weekParity == p,
-                            onClick = { weekParity = p },
-                            label = { Text(p.titleFa) }
-                        )
+                if (!isOneOff) {
+                    Text("وضعیت هفته", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WeekParity.entries.forEach { p ->
+                            FilterChip(
+                                selected = weekParity == p,
+                                onClick = { weekParity = p },
+                                label = { Text(p.titleFa) }
+                            )
+                        }
                     }
                 }
             }
@@ -711,21 +752,28 @@ private fun ScheduleEditorDialog(
                         errorMsg = "ساعت پایان باید بعد از ساعت شروع باشد"
                         return@Button
                     }
+                    val selectedGregorian = JalaliCalendar.toGregorian(selectedJalaliDate)
+                    val selectedDay = if (isOneOff) {
+                        JalaliCalendar.toIranianDayIndex(selectedGregorian.dayOfWeek)
+                    } else {
+                        dayOfWeek
+                    }
                     onSave(
                         (initial ?: ClassSchedule(
                             profileId = profileId,
                             courseId = selectedCourseId,
-                            dayOfWeek = dayOfWeek,
+                            dayOfWeek = selectedDay,
                             startMinutes = startTotal,
                             endMinutes = endTotal
                         )).copy(
                             courseId = selectedCourseId,
-                            dayOfWeek = dayOfWeek,
+                            dayOfWeek = selectedDay,
                             startMinutes = startTotal,
                             endMinutes = endTotal,
                             location = location.trim(),
                             instructor = instructor.trim(),
-                            weekParity = weekParity
+                            weekParity = if (isOneOff) WeekParity.ALL else weekParity,
+                            specificEpochDay = if (isOneOff) selectedGregorian.toEpochDay() else null
                         )
                     )
                 }
@@ -735,6 +783,21 @@ private fun ScheduleEditorDialog(
             TextButton(onClick = onDismiss) { Text("انصراف") }
         }
     )
+
+    if (showDatePicker) {
+        JalaliDatePickerDialog(
+            initialDate = selectedJalaliDate,
+            usePersianDigits = usePersian,
+            onConfirm = {
+                selectedJalaliDate = it
+                dayOfWeek = JalaliCalendar.toIranianDayIndex(
+                    JalaliCalendar.toGregorian(it).dayOfWeek
+                )
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false }
+        )
+    }
 }
 
 @Composable

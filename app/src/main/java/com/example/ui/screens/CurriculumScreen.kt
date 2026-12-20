@@ -83,6 +83,7 @@ import com.example.domain.model.CourseType
 import com.example.domain.model.ExamInfo
 import com.example.domain.model.TermCatalog
 import com.example.domain.model.TermInfo
+import com.example.domain.model.TermProgressPolicy
 import com.example.domain.model.TermType
 import com.example.ui.components.ConfirmDeleteDialog
 import com.example.ui.components.CourseEditorDialog
@@ -320,10 +321,13 @@ fun CurriculumScreen(
                         DropdownMenu(expanded = showTermMenu, onDismissRequest = { showTermMenu = false }) {
                             val hasTerm5 = sortedTerms.any { it.termNumber == 5 }
                             val hasTerm6 = sortedTerms.any { it.termNumber == 6 }
+                            val canAddTerm5 = TermProgressPolicy.canAddExtendedTerm(5, state.courses)
+                            val canAddTerm6 = TermProgressPolicy.canAddExtendedTerm(6, state.courses)
                             if (!hasTerm5) {
                                 DropdownMenuItem(
                                     text = { Text("افزودن ترم ۵ (سنوات اضافه ۱)") },
                                     leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                                    enabled = canAddTerm5,
                                     onClick = {
                                         showTermMenu = false
                                         onAddExtendedTerm(5)
@@ -334,6 +338,7 @@ fun CurriculumScreen(
                                 DropdownMenuItem(
                                     text = { Text("افزودن ترم ۶ (سنوات اضافه ۲)") },
                                     leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                                    enabled = canAddTerm6,
                                     onClick = {
                                         showTermMenu = false
                                         onAddExtendedTerm(6)

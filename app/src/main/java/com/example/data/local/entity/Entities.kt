@@ -133,7 +133,8 @@ data class ClassScheduleEntity(
     val endMinutes: Int,
     val location: String = "",
     val instructor: String = "",
-    val weekParity: WeekParity = WeekParity.ALL
+    val weekParity: WeekParity = WeekParity.ALL,
+    val specificEpochDay: Long? = null
 )
 
 @Entity(
@@ -259,10 +260,10 @@ fun CourseAttempt.toEntity() = CourseAttemptEntity(
 )
 
 fun ClassScheduleEntity.toDomain() = ClassSchedule(
-    id, profileId, courseId, dayOfWeek, startMinutes, endMinutes, location, instructor, weekParity
+    id, profileId, courseId, dayOfWeek, startMinutes, endMinutes, location, instructor, weekParity, specificEpochDay
 )
 fun ClassSchedule.toEntity() = ClassScheduleEntity(
-    id, profileId, courseId, dayOfWeek, startMinutes, endMinutes, location, instructor, weekParity
+    id, profileId, courseId, dayOfWeek, startMinutes, endMinutes, location, instructor, weekParity, specificEpochDay
 )
 
 fun ExamEntity.toDomain() = ExamInfo(

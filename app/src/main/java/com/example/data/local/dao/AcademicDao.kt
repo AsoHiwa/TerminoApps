@@ -20,6 +20,7 @@ import com.example.domain.model.CourseStatus
 import com.example.domain.model.CourseType
 import com.example.domain.model.RepeatCoursePolicy
 import com.example.domain.model.TermType
+import com.example.domain.model.TermProgressPolicy
 import com.example.domain.model.WeekParity
 import com.example.domain.planner.SmartCourseOffering
 import kotlinx.coroutines.flow.Flow
@@ -60,7 +61,34 @@ interface AcademicDao {
     suspend fun insertTerms(terms: List<TermEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertTerm(term: TermEntity): Long
+    suspend fun insertTermUnchecked(term: TermEntity): Long
+
+    @Query("SELECT * FROM terms WHERE profileId = :profileId AND termNumber = :termNumber LIMIT 1")
+    suspend fun getTerm(profileId: Long, termNumber: Int): TermEntity?
+
+    @Transaction
+    suspend fun insertTerm(term: TermEntity): Long {
+        if (getTerm(term.profileId, term.termNumber) == null && term.termNumber in 5..6) {
+            requireCanAddExtendedTerm(term.profileId, term.termNumber)
+        }
+        return insertTermUnchecked(term)
+    }
+
+    @Query("SELECT * FROM courses WHERE profileId = :profileId")
+    suspend fun getCoursesForTermPolicy(profileId: Long): List<CourseEntity>
+
+    suspend fun requireCanAddExtendedTerm(profileId: Long, termNumber: Int) {
+        val statusesByTerm = getCoursesForTermPolicy(profileId)
+            .groupBy { it.actualTerm }
+            .mapValues { (_, courses) -> courses.map { it.status } }
+        check(TermProgressPolicy.canAddExtendedTerm(termNumber, statusesByTerm)) {
+            when (termNumber) {
+                5 -> "برای افزودن ترم پنجم، همهٔ درس‌های ترم‌های ۱ تا ۴ باید وضعیت نهایی داشته باشند"
+                6 -> "برای افزودن ترم ششم، همهٔ درس‌های ترم‌های ۱ تا ۵ باید وضعیت نهایی داشته باشند"
+                else -> "شماره ترم سنوات نامعتبر است"
+            }
+        }
+    }
 
     @Delete
     suspend fun deleteTerm(term: TermEntity)
@@ -76,10 +104,41 @@ interface AcademicDao {
     suspend fun getCourseById(courseId: Long): CourseEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertCourse(course: CourseEntity): Long
+    suspend fun insertCourseUnchecked(course: CourseEntity): Long
 
     @Update
-    suspend fun updateCourse(course: CourseEntity)
+    suspend fun updateCourseUnchecked(course: CourseEntity)
+
+    private suspend fun ensureExtendedTermExists(profileId: Long, termNumber: Int) {
+        if (termNumber !in 5..6 || getTerm(profileId, termNumber) != null) return
+        requireCanAddExtendedTerm(profileId, termNumber)
+        val (code, title) = if (termNumber == 5) {
+            "071" to "۰۷۱ – سنوات اضافه ۱ (کمیسیون)"
+        } else {
+            "072" to "۰۷۲ – سنوات اضافه ۲ (کمیسیون)"
+        }
+        insertTermUnchecked(
+            TermEntity(
+                profileId = profileId,
+                termNumber = termNumber,
+                code = code,
+                title = title,
+                termType = TermType.EXTENDED
+            )
+        )
+    }
+
+    @Transaction
+    suspend fun insertCourse(course: CourseEntity): Long {
+        ensureExtendedTermExists(course.profileId, course.actualTerm)
+        return insertCourseUnchecked(course)
+    }
+
+    @Transaction
+    suspend fun updateCourse(course: CourseEntity) {
+        ensureExtendedTermExists(course.profileId, course.actualTerm)
+        updateCourseUnchecked(course)
+    }
 
     @Delete
     suspend fun deleteCourse(course: CourseEntity)
@@ -174,6 +233,21 @@ interface AcademicDao {
 
     @Transaction
     suspend fun replaceAllBackupDataAtomically(payload: BackupPayload): Long {
+        payload.profiles.forEach { profile ->
+            val statusesByTerm = profile.courses
+                .groupBy { it.actualTerm }
+                .mapValues { (_, courses) -> courses.map { CourseStatus.valueOf(it.status) } }
+            if (profile.terms.any { it.termNumber == 5 }) {
+                check(TermProgressPolicy.canAddExtendedTerm(5, statusesByTerm)) {
+                    "فایل پشتیبان ترم پنجم را پیش از تکمیل ترم‌های ۱ تا ۴ ثبت کرده است"
+                }
+            }
+            if (profile.terms.any { it.termNumber == 6 }) {
+                check(TermProgressPolicy.canAddExtendedTerm(6, statusesByTerm)) {
+                    "فایل پشتیبان ترم ششم را پیش از تکمیل ترم‌های ۱ تا ۵ ثبت کرده است"
+                }
+            }
+        }
         deleteAllProfiles()
         var firstProfileId = 1L
         payload.profiles.forEachIndexed { idx, p ->
@@ -254,7 +328,8 @@ interface AcademicDao {
                             endMinutes = s.endMinutes,
                             location = s.location,
                             instructor = s.instructor,
-                            weekParity = runCatching { WeekParity.valueOf(s.weekParity) }.getOrDefault(WeekParity.ALL)
+                            weekParity = runCatching { WeekParity.valueOf(s.weekParity) }.getOrDefault(WeekParity.ALL),
+                            specificEpochDay = s.specificEpochDay
                         )
                     )
                 }
@@ -297,6 +372,7 @@ interface AcademicDao {
         replaceActiveTermInProgress: Boolean
     ): Int {
         val termNum = targetTermNumber.coerceAtLeast(1)
+        ensureExtendedTermExists(profileId, termNum)
         val existingCourses = getCourses(profileId)
         val byId = existingCourses.associateBy { it.id }
         val byCode = existingCourses.filter { it.courseCode.isNotBlank() }

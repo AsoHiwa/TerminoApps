@@ -60,12 +60,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.datastore.preferences.core.Preferences
-import androidx.glance.GlanceId
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.state.getAppWidgetState
-import androidx.glance.appwidget.state.updateAppWidgetState
-import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.example.R
 import com.example.data.local.preferences.SettingsDataStore
 import com.example.domain.model.AppFont
@@ -79,6 +73,7 @@ import kotlinx.coroutines.CancellationException
 class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
 
     private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var widgetGeneration: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,6 +83,7 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        widgetGeneration = intent.getLongExtra(EXTRA_WIDGET_GENERATION, -1L).takeIf { it >= 0L }
 
         setResult(RESULT_CANCELED)
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -116,18 +112,17 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
             var isSaving by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
 
-            LaunchedEffect(appWidgetId) {
+            LaunchedEffect(appWidgetId, widgetGeneration) {
                 try {
                     val settings = SettingsDataStore(applicationContext).settingsFlow.first()
                     selectedFont = settings.selectedFont
                     appThemeMode = settings.themeMode
-                    val manager = GlanceAppWidgetManager(this@AcademicProgressWidgetConfigureActivity)
-                    val glanceId = manager.getGlanceIdBy(appWidgetId)
-                    val prefs = getAppWidgetState<Preferences>(
+                    val prefs = readWidgetPreferences(
                         this@AcademicProgressWidgetConfigureActivity,
-                        PreferencesGlanceStateDefinition,
-                        glanceId
-                    )
+                        WidgetProvider.PROGRESS,
+                        appWidgetId,
+                        widgetGeneration
+                    ) ?: throw IllegalStateException("Progress widget is no longer bound")
                     val appearance = WidgetAppearancePrefs.fromPreferences(prefs)
                     fontSizeLevel = appearance.fontSizeLevel
                     fontScale = appearance.fontScale
@@ -216,46 +211,37 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
         themeMode: WidgetThemeMode,
         onSaveFailed: () -> Unit
     ) {
-        var savedGlanceId: GlanceId? = null
-        var previousPreferences: Preferences? = null
+        var snapshot: WidgetConfigurationSnapshot? = null
         try {
             check(appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) { "Missing AppWidget ID" }
-            val manager = GlanceAppWidgetManager(this)
-            val glanceId = manager.getGlanceIdBy(appWidgetId)
-            savedGlanceId = glanceId
-            previousPreferences = getAppWidgetState<Preferences>(
+            val savedSnapshot = persistWidgetConfiguration(
                 this,
-                PreferencesGlanceStateDefinition,
-                glanceId
-            )
-            updateAppWidgetState(
-                context = this,
-                definition = PreferencesGlanceStateDefinition,
-                glanceId = glanceId
+                WidgetProvider.PROGRESS,
+                appWidgetId,
+                expectedGeneration = widgetGeneration
             ) { prefs ->
-                prefs.toMutablePreferences().apply {
-                    this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_TERM_GPA] = showTermGpa
-                    this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CUMULATIVE_GPA] = showCumulativeGpa
-                    this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_PERCENT] = showPercent
-                    this[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CREDITS] = showCredits
-                    this[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
-                    this[WidgetAppearancePrefs.KEY_FONT_SCALE] = fontScale.coerceIn(
-                        WidgetAppearancePrefs.MIN_FONT_SCALE,
-                        WidgetAppearancePrefs.MAX_FONT_SCALE
-                    )
-                    this[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
-                        WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
-                        WidgetAppearancePrefs.MAX_OPACITY_PERCENT
-                    )
-                    this[WidgetAppearancePrefs.KEY_THEME_MODE] = themeMode.code
-                }
-            }
-            WidgetUpdater.updateSingleProgressWidget(this, glanceId)
+                prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_TERM_GPA] = showTermGpa
+                prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CUMULATIVE_GPA] = showCumulativeGpa
+                prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_PERCENT] = showPercent
+                prefs[WidgetAppearancePrefs.KEY_PROGRESS_SHOW_CREDITS] = showCredits
+                prefs[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
+                prefs[WidgetAppearancePrefs.KEY_FONT_SCALE] = fontScale.coerceIn(
+                    WidgetAppearancePrefs.MIN_FONT_SCALE,
+                    WidgetAppearancePrefs.MAX_FONT_SCALE
+                )
+                prefs[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
+                    WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
+                    WidgetAppearancePrefs.MAX_OPACITY_PERCENT
+                )
+                prefs[WidgetAppearancePrefs.KEY_THEME_MODE] = themeMode.code
+            } ?: throw IllegalStateException("Progress widget is no longer bound")
+            snapshot = savedSnapshot
+            WidgetUpdater.updateSingleProgressWidget(this, savedSnapshot.glanceId, savedSnapshot.generation)
         } catch (error: CancellationException) {
-            rollbackAfterFailure(savedGlanceId, previousPreferences, error)
+            rollbackAfterFailure(snapshot, error)
             throw error
         } catch (error: Exception) {
-            if (!isWidgetIdStillBound(this, appWidgetId)) {
+            if (!isWidgetIdStillBound(this, appWidgetId, WidgetProvider.PROGRESS)) {
                 reportWidgetConfigurationFailure(
                     this,
                     "ProgressWidgetConfig",
@@ -266,7 +252,7 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
                 finish()
                 return
             }
-            rollbackAfterFailure(savedGlanceId, previousPreferences, error)
+            rollbackAfterFailure(snapshot, error)
             reportWidgetConfigurationFailure(
                 this,
                 "ProgressWidgetConfig",
@@ -285,14 +271,18 @@ class AcademicProgressWidgetConfigureActivity : ComponentActivity() {
     }
 
     private suspend fun rollbackAfterFailure(
-        glanceId: GlanceId?,
-        previousPreferences: Preferences?,
+        snapshot: WidgetConfigurationSnapshot?,
         error: Exception
     ) {
-        if (glanceId == null || previousPreferences == null) return
+        if (snapshot == null) return
         try {
-            rollbackWidgetConfiguration(this, glanceId, previousPreferences) {
-                WidgetUpdater.updateSingleProgressWidget(this, glanceId)
+            rollbackWidgetConfiguration(
+                this,
+                WidgetProvider.PROGRESS,
+                appWidgetId,
+                snapshot
+            ) {
+                WidgetUpdater.updateSingleProgressWidget(this, snapshot.glanceId, snapshot.generation)
             }
         } catch (rollbackError: Exception) {
             error.addSuppressed(rollbackError)

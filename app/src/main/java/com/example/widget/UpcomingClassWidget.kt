@@ -56,6 +56,7 @@ import com.example.domain.calculator.UpcomingClassWidgetItem
 import com.example.domain.calculator.WidgetScheduleCalculator
 import com.example.domain.model.AppFont
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 class RefreshClassWidgetAction : ActionCallback {
@@ -64,7 +65,7 @@ class RefreshClassWidgetAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        WidgetUpdater.updateSingleClassWidget(context, glanceId)
+        WidgetUpdater.enqueueSingleUpdate(context, WidgetProvider.CLASS, glanceId)
     }
 }
 
@@ -74,6 +75,18 @@ class UpcomingClassWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(WidgetResponsiveSizes.SUPPORTED)
 
+    override suspend fun onDelete(context: Context, glanceId: GlanceId) {
+        withContext(NonCancellable) {
+            val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+            WidgetStateCoordinator.markDeleting(WidgetProvider.CLASS, appWidgetId)
+            try {
+                super.onDelete(context, glanceId)
+            } finally {
+                WidgetStateCoordinator.finishDeleting(WidgetProvider.CLASS, appWidgetId)
+            }
+        }
+    }
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val isSystemRtl = WidgetVisualRenderer.isHostRtl(context)
@@ -82,6 +95,10 @@ class UpcomingClassWidget : GlanceAppWidget() {
         }
         val configIntent = Intent(context, UpcomingClassWidgetConfigureActivity::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            putExtra(
+                EXTRA_WIDGET_GENERATION,
+                WidgetStateCoordinator.currentGeneration(context, WidgetProvider.CLASS, appWidgetId) ?: -1L
+            )
             data = Uri.parse("termino://widget/class_config/$appWidgetId")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }

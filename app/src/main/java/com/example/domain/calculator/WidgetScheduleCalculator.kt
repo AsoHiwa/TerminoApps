@@ -129,6 +129,7 @@ object WidgetScheduleCalculator {
 
         data class Candidate(
             val schedule: ClassSchedule,
+            val classDate: LocalDate,
             val dayOffset: Int,
             val minutesUntil: Int,
             val isOngoing: Boolean,
@@ -137,6 +138,38 @@ object WidgetScheduleCalculator {
 
         val candidates = mutableListOf<Candidate>()
         for (sched in schedules) {
+            val eventDate = sched.specificEpochDay?.let(LocalDate::ofEpochDay)
+            if (eventDate != null) {
+                if (eventDate.isBefore(today)) continue
+                val dayOffset = java.time.temporal.ChronoUnit.DAYS.between(today, eventDate).toInt()
+                val isToday = dayOffset == 0
+                val isOngoingNow = isToday &&
+                    nowMinutes >= sched.startMinutes &&
+                    nowMinutes < sched.endMinutes
+                if (isOngoingNow) {
+                    candidates += Candidate(
+                        schedule = sched,
+                        classDate = eventDate,
+                        dayOffset = 0,
+                        minutesUntil = 0,
+                        isOngoing = true,
+                        minutesLeftInClass = (sched.endMinutes - nowMinutes).coerceAtLeast(1)
+                    )
+                } else {
+                    val minutesUntil = dayOffset * 1440 - nowMinutes + sched.startMinutes
+                    if (minutesUntil > 0) {
+                        candidates += Candidate(
+                            schedule = sched,
+                            classDate = eventDate,
+                            dayOffset = dayOffset,
+                            minutesUntil = minutesUntil,
+                            isOngoing = false,
+                            minutesLeftInClass = 0
+                        )
+                    }
+                }
+                continue
+            }
             val isOngoingNow = sched.dayOfWeek == todayIr &&
                 nowMinutes >= sched.startMinutes &&
                 nowMinutes < sched.endMinutes
@@ -144,6 +177,7 @@ object WidgetScheduleCalculator {
                 val left = (sched.endMinutes - nowMinutes).coerceAtLeast(1)
                 candidates += Candidate(
                     schedule = sched,
+                    classDate = today,
                     dayOffset = 0,
                     minutesUntil = 0,
                     isOngoing = true,
@@ -160,6 +194,7 @@ object WidgetScheduleCalculator {
                 if (minutesUntil > 0) {
                     candidates += Candidate(
                         schedule = sched,
+                        classDate = today.plusDays(effectiveOffset.toLong()),
                         dayOffset = effectiveOffset,
                         minutesUntil = minutesUntil,
                         isOngoing = false,
@@ -192,7 +227,16 @@ object WidgetScheduleCalculator {
             }
             UpcomingClassWidgetItem(
                 courseName = courseName,
-                dayName = JalaliCalendar.dayName(sched.dayOfWeek),
+                dayName = if (sched.specificEpochDay != null) {
+                    JalaliCalendar.formatJalaliWithMonthName(
+                        JalaliCalendar.toJalali(best.classDate),
+                        usePersianDigits
+                    )
+                } else {
+                    JalaliCalendar.dayName(
+                        JalaliCalendar.toIranianDayIndex(best.classDate.dayOfWeek)
+                    )
+                },
                 isToday = best.dayOffset == 0,
                 isTomorrow = best.dayOffset == 1,
                 isOngoing = best.isOngoing,
@@ -228,7 +272,11 @@ object WidgetScheduleCalculator {
         val nowMinutes = nowTime.hour * 60 + nowTime.minute
 
         val finishedToday = schedules
-            .filter { it.dayOfWeek == todayIr && it.endMinutes <= nowMinutes }
+            .filter {
+                (it.specificEpochDay == null && it.dayOfWeek == todayIr ||
+                    it.specificEpochDay == today.toEpochDay()) &&
+                    it.endMinutes <= nowMinutes
+            }
             .sortedBy { it.startMinutes }
             .map { sched ->
                 val startStr = DigitFormatter.formatTime(sched.startMinutes, usePersianDigits)
