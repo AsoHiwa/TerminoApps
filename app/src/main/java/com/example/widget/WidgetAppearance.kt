@@ -30,6 +30,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.GlanceModifier
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.RowScope
@@ -101,6 +102,7 @@ data class WidgetAppearancePrefs(
         val KEY_FONT_SCALE = floatPreferencesKey("widget_font_scale")
         val KEY_BG_OPACITY_PERCENT = intPreferencesKey("widget_bg_opacity_percent")
         val KEY_THEME_MODE = intPreferencesKey("widget_theme_mode")
+        val KEY_STATE_REVISION = longPreferencesKey("widget_state_revision")
 
         // Exam widget keys
         val KEY_EXAM_DISPLAY_COUNT = intPreferencesKey("exam_display_count")
@@ -155,6 +157,7 @@ enum class WidgetSizeClass {
 object WidgetResponsiveSizes {
     val SUPPORTED = setOf(
         DpSize(110.dp, 88.dp),
+        DpSize(110.dp, 115.dp),
         DpSize(200.dp, 48.dp),
         DpSize(220.dp, 115.dp),
         DpSize(250.dp, 150.dp),
@@ -688,7 +691,7 @@ object WidgetVisualRenderer {
         isDark: Boolean = true
     ): Bitmap {
         val clampedDays = daysRemaining.coerceIn(0L, 30L)
-        val key = "exam_ring_glow_v2|$clampedDays|$px|$isDark"
+        val key = "exam_ring_glow_v3|$clampedDays|$px|$isDark"
         return getOrBuild(key) {
             val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
@@ -723,7 +726,7 @@ object WidgetVisualRenderer {
             canvas.drawArc(rect, 0f, 360f, false, trackPaint)
 
             val fraction = calculateThirtyDayRingFraction(daysRemaining)
-            val displaySweep = if (daysRemaining <= 0L) 360f else (360f * fraction).coerceAtLeast(38f)
+            val displaySweep = 360f * fraction
             val startAngle = -90f
             val sweepColors = intArrayOf(
                 0xFFFDE047.toInt(),
@@ -732,22 +735,30 @@ object WidgetVisualRenderer {
                 0xFFC026D3.toInt(),
                 0xFFFDE047.toInt()
             )
-            val auraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                this.strokeWidth = strokeWidth * 1.65f
-                strokeCap = Paint.Cap.ROUND
-                color = if (daysRemaining <= 1L) 0x55F43F5E else 0x55FB923C
-                maskFilter = BlurMaskFilter(strokeWidth * 0.55f, BlurMaskFilter.Blur.NORMAL)
-            }
-            canvas.drawArc(rect, startAngle, displaySweep, false, auraPaint)
+            if (displaySweep > 0f) {
+                val auraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    this.strokeWidth = strokeWidth * 1.65f
+                    strokeCap = Paint.Cap.ROUND
+                    color = if (daysRemaining <= 1L) 0x55F43F5E else 0x55FB923C
+                    maskFilter = BlurMaskFilter(strokeWidth * 0.55f, BlurMaskFilter.Blur.NORMAL)
+                }
+                canvas.drawArc(rect, startAngle, displaySweep, false, auraPaint)
 
-            val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                this.strokeWidth = strokeWidth
-                strokeCap = Paint.Cap.ROUND
-                shader = SweepGradient(cx, cy, sweepColors, null)
+                val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    this.strokeWidth = strokeWidth
+                    strokeCap = Paint.Cap.ROUND
+                    shader = SweepGradient(cx, cy, sweepColors, null)
+                }
+                canvas.drawArc(rect, startAngle, displaySweep, false, arcPaint)
+            } else {
+                val beaconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFF43F5E.toInt()
+                    setShadowLayer(strokeWidth * 0.8f, 0f, 0f, 0x88F43F5E.toInt())
+                }
+                canvas.drawCircle(cx, pad, strokeWidth * 0.58f, beaconPaint)
             }
-            canvas.drawArc(rect, startAngle, displaySweep, false, arcPaint)
             bmp
         }
     }
@@ -961,41 +972,69 @@ object WidgetVisualRenderer {
         }
     }
 
-    /**
-     * 3 ascending rounded neon violet->cyan mini chart bars matching Reference Image 2.
-     */
+    /** Three rounded comparison bars for previous-term, current-term, and cumulative GPA. */
     fun renderMiniBarChartBitmap(
+        currentTermGpa: Double? = null,
+        previousTermDelta: Double? = null,
+        cumulativeGpa: Double? = null,
         isDark: Boolean = true,
         widthPx: Int = 64,
         heightPx: Int = 46
     ): Bitmap {
-        val key = "mini_bars|$isDark|$widthPx|$heightPx"
+        val current = currentTermGpa?.coerceIn(0.0, 20.0)
+        val previous = if (current != null && previousTermDelta != null) {
+            (current - previousTermDelta).coerceIn(0.0, 20.0)
+        } else {
+            null
+        }
+        val cumulative = cumulativeGpa?.coerceIn(0.0, 20.0)
+        val values = listOf(previous, current, cumulative)
+        val key = "mini_bars|${values.joinToString { it?.times(10)?.roundToInt()?.toString() ?: "-" }}|$isDark|$widthPx|$heightPx"
         return getOrBuild(key) {
             val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            val heights = floatArrayOf(0.42f, 0.70f, 0.96f)
-            val barWidth = widthPx * 0.21f
-            val gap = widthPx * 0.11f
+            val barWidth = widthPx * 0.18f
+            val gap = widthPx * 0.12f
             val startX = (widthPx - (barWidth * 3f + gap * 2f)) / 2f
             val bottom = heightPx - 2f
+            val chartHeight = heightPx - 7f
+            val baselinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isDark) 0x66FFFFFF else 0x55334155
+                strokeWidth = (heightPx * 0.035f).coerceAtLeast(1f)
+            }
+            canvas.drawLine(startX - 2f, bottom, widthPx - startX + 2f, bottom, baselinePaint)
 
-            heights.forEachIndexed { idx, frac ->
+            values.forEachIndexed { idx, value ->
+                val frac = ((value ?: 0.0) / 20.0).toFloat().coerceIn(0f, 1f)
+                if (value == null || frac <= 0f) return@forEachIndexed
                 val left = startX + idx * (barWidth + gap)
-                val top = bottom - (heightPx - 6f) * frac
+                val top = bottom - chartHeight * frac
                 val rect = RectF(left, top, left + barWidth, bottom)
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     shader = LinearGradient(
                         left, top, left, bottom,
-                        if (isDark) {
-                            intArrayOf(0xFF60A5FA.toInt(), 0xFF8B5CF6.toInt())
-                        } else {
-                            intArrayOf(0xFF0284C7.toInt(), 0xFF6D28D9.toInt())
+                        when (idx) {
+                            0 -> intArrayOf(0xFF8B5CF6.toInt(), 0xFFC084FC.toInt())
+                            1 -> intArrayOf(0xFF22D3EE.toInt(), 0xFF38BDF8.toInt())
+                            else -> intArrayOf(0xFFFBBF24.toInt(), 0xFFF97316.toInt())
                         },
                         null,
                         Shader.TileMode.CLAMP
                     )
                 }
                 canvas.drawRoundRect(rect, barWidth / 2f, barWidth / 2f, paint)
+                val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (isDark) 0x99FFFFFF.toInt() else 0xAAFFFFFF.toInt()
+                    strokeWidth = (barWidth * 0.12f).coerceAtLeast(1f)
+                    strokeCap = Paint.Cap.ROUND
+                }
+                canvas.drawLine(
+                    left + barWidth * 0.25f,
+                    top + barWidth * 0.35f,
+                    left + barWidth * 0.25f,
+                    bottom - barWidth * 0.35f,
+                    highlightPaint
+                )
             }
             bmp
         }
@@ -1316,6 +1355,16 @@ object WidgetVisualRenderer {
                 }
                 strokeCap = Paint.Cap.ROUND
             }
+            val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                this.strokeWidth = strokeWidth * 1.16f
+                color = if (isDark) 0x77000000 else 0x33233455
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.save()
+            canvas.translate(0f, strokeWidth * 0.09f)
+            canvas.drawArc(rect, 0f, 360f, false, shadowPaint)
+            canvas.restore()
             canvas.drawArc(rect, 0f, 360f, false, trackPaint)
 
             val progressFraction = calculateThirtyDayRingFraction(daysRemaining)
@@ -1405,6 +1454,19 @@ object WidgetVisualRenderer {
                     )
                 }
                 canvas.drawArc(rect, -90f, 360f * clamped, false, sweepPaint)
+                val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    this.strokeWidth = strokeWidth * 0.20f
+                    color = if (isDark) 0xAAFFFFFF.toInt() else 0xCCFFFFFF.toInt()
+                    strokeCap = Paint.Cap.ROUND
+                }
+                canvas.drawArc(
+                    rect,
+                    -90f,
+                    min(360f * clamped, 72f),
+                    false,
+                    sheenPaint
+                )
             }
             bmp
         }

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.runtime.mutableStateOf
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.preferences.SettingsDataStore
@@ -79,6 +80,7 @@ class TerminoWidgetsResponsiveTest {
         WidgetVisualRenderer.clearCache()
 
         assertEquals(0.0f, WidgetVisualRenderer.calculateThirtyDayRingFraction(0L), 0.0001f)
+        assertEquals(1f / 30f, WidgetVisualRenderer.calculateThirtyDayRingFraction(1L), 0.0001f)
         assertEquals(0.5f, WidgetVisualRenderer.calculateThirtyDayRingFraction(15L), 0.0001f)
         assertEquals(1.0f, WidgetVisualRenderer.calculateThirtyDayRingFraction(30L), 0.0001f)
         assertEquals(1.0f, WidgetVisualRenderer.calculateThirtyDayRingFraction(45L), 0.0001f)
@@ -132,6 +134,11 @@ class TerminoWidgetsResponsiveTest {
         val examGlowRing1 = WidgetVisualRenderer.renderExamRingGlowBitmap(daysRemaining = 1L, px = 180, isDark = false)
         val examGlowRing5 = WidgetVisualRenderer.renderExamRingGlowBitmap(daysRemaining = 5L, px = 180, isDark = true)
         val examGlowRing30 = WidgetVisualRenderer.renderExamRingGlowBitmap(daysRemaining = 30L, px = 180, isDark = true)
+        val examRingRightEdge = 160
+        assertTrue(
+            "The exam-day ring must show zero progress rather than a full colored arc",
+            examGlowRing0.getPixel(examRingRightEdge, 90) != examGlowRing30.getPixel(examRingRightEdge, 90)
+        )
         val pillBmp = WidgetVisualRenderer.renderAuroraPillBitmap(opacityPercent = 88, isDark = true, dotColorArgb = 0xFF22C55E.toInt())
         val circleBtnBmp = WidgetVisualRenderer.renderCircleGlassButtonBitmap(opacityPercent = 88, isDark = true)
         val timelineBmp = WidgetVisualRenderer.renderClassTimelineNodeBitmap(0xFF22D3EE.toInt(), isFirst = true, isLast = false)
@@ -190,46 +197,49 @@ class TerminoWidgetsResponsiveTest {
     fun `all widget providers request a full initial footprint and retain small resize bounds`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val providerXmlIds = listOf(
-            R.xml.exam_countdown_widget_info,
-            R.xml.upcoming_class_widget_info,
-            R.xml.academic_progress_widget_info
+            Triple(R.xml.exam_countdown_widget_info, 4, 250f),
+            Triple(R.xml.upcoming_class_widget_info, 4, 250f),
+            Triple(R.xml.academic_progress_widget_info, 2, 110f)
         )
         val androidNamespace = "http://schemas.android.com/apk/res/android"
 
-        providerXmlIds.forEach { xmlId ->
+        providerXmlIds.forEach { (xmlId, targetWidth, minWidth) ->
             val parser = context.resources.getXml(xmlId)
             while (parser.eventType != org.xmlpull.v1.XmlPullParser.START_TAG) parser.next()
-            assertEquals(4, parser.getAttributeIntValue(androidNamespace, "targetCellWidth", -1))
-            assertEquals(3, parser.getAttributeIntValue(androidNamespace, "targetCellHeight", -1))
-            assertEquals("250dp", parser.getAttributeValue(androidNamespace, "minWidth"))
-            assertEquals("170dp", parser.getAttributeValue(androidNamespace, "minHeight"))
-            assertEquals("110dp", parser.getAttributeValue(androidNamespace, "minResizeWidth"))
-            assertEquals("40dp", parser.getAttributeValue(androidNamespace, "minResizeHeight"))
+            assertEquals(targetWidth, parser.getAttributeIntValue(androidNamespace, "targetCellWidth", -1))
+            assertEquals(2, parser.getAttributeIntValue(androidNamespace, "targetCellHeight", -1))
+            assertEquals(minWidth, parseDpAttribute(parser.getAttributeValue(androidNamespace, "minWidth")), 0.1f)
+            assertEquals(110f, parseDpAttribute(parser.getAttributeValue(androidNamespace, "minHeight")), 0.1f)
+            assertEquals(110f, parseDpAttribute(parser.getAttributeValue(androidNamespace, "minResizeWidth")), 0.1f)
+            assertEquals(40f, parseDpAttribute(parser.getAttributeValue(androidNamespace, "minResizeHeight")), 0.1f)
             parser.close()
         }
     }
 
     @Test
     fun `section guide catalog opens only after selection`() {
-        var selectedGuide: SectionGuide? = null
+        val selectedGuide = mutableStateOf<SectionGuide?>(null)
         composeRule.setContent {
-            SectionGuidesScreen(
-                seenGuideIds = setOf("dashboard"),
-                onOpenGuide = { selectedGuide = it }
-            )
+            val guide = selectedGuide.value
+            if (guide == null) {
+                SectionGuidesScreen(
+                    seenGuideIds = setOf("dashboard"),
+                    onOpenGuide = { selectedGuide.value = it }
+                )
+            } else {
+                SectionGuideDialog(guide = guide, onDismiss = { selectedGuide.value = null })
+            }
         }
 
-        composeRule.onNodeWithTag("section_guide_exams").performClick()
-        composeRule.runOnIdle { assertEquals("exams", selectedGuide?.id) }
-        assertNotNull(SectionGuideCatalog.find("exams"))
+        composeRule.onNodeWithTag("section_guide_dashboard").performClick()
+        composeRule.runOnIdle { assertEquals("dashboard", selectedGuide.value?.id) }
+        assertNotNull(SectionGuideCatalog.find("dashboard"))
+        composeRule.onNodeWithTag("section_guide_dialog_dashboard").assertExists()
+    }
 
-        composeRule.setContent {
-            SectionGuideDialog(
-                guide = requireNotNull(SectionGuideCatalog.find("exams")),
-                onDismiss = {}
-            )
-        }
-        composeRule.onNodeWithTag("section_guide_dialog_exams").assertExists()
+    private fun parseDpAttribute(value: String?): Float {
+        val raw = requireNotNull(value)
+        return raw.removeSuffix("dip").removeSuffix("dp").toFloat()
     }
 
     @Test

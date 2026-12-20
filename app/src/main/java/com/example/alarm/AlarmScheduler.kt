@@ -160,9 +160,13 @@ class AlarmScheduler @Inject constructor(
             else -> DayOfWeek.FRIDAY
         }
         val now = LocalDateTime.now()
-        var candidateDate = LocalDate.now()
-        while (candidateDate.dayOfWeek != targetDow) {
-            candidateDate = candidateDate.plusDays(1)
+        val oneOffDate = schedule.specificEpochDay?.let(LocalDate::ofEpochDay)
+        if (oneOffDate != null && oneOffDate.isBefore(now.toLocalDate())) return
+        var candidateDate = oneOffDate ?: LocalDate.now()
+        if (oneOffDate == null) {
+            while (candidateDate.dayOfWeek != targetDow) {
+                candidateDate = candidateDate.plusDays(1)
+            }
         }
         val classTime = LocalTime.of(
             (schedule.startMinutes / 60).coerceIn(0, 23),
@@ -172,6 +176,7 @@ class AlarmScheduler @Inject constructor(
         var triggerDt = LocalDateTime.of(candidateDate, classTime)
             .minusMinutes(leadMinutes.toLong())
         if (!triggerDt.isAfter(now)) {
+            if (oneOffDate != null) return
             triggerDt = triggerDt.plusWeeks(1)
         }
         val triggerMillis = triggerDt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()

@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -57,6 +58,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -128,16 +130,18 @@ fun DashboardScreen(
     val heroPillBorder = if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else Color(0x66FFFFFF)
     val heroPillFg = if (isDark) MaterialTheme.colorScheme.primary else Color.White
 
-    val animatedGpaFraction by animateFloatAsState(
-        targetValue = ((summary.cumulativeGpa ?: 0.0) / 20.0).toFloat().coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 800),
-        label = "hero_gpa_ring"
-    )
-    val animatedCurriculumFraction by animateFloatAsState(
-        targetValue = (summary.progressPercent / 100.0).toFloat().coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 750),
-        label = "curriculum_progress_ring"
-    )
+    val gpaTarget = ((summary.cumulativeGpa ?: 0.0) / 20.0).toFloat().coerceIn(0f, 1f)
+    val gpaProgress = remember { Animatable(0f) }
+    LaunchedEffect(gpaTarget) {
+        gpaProgress.animateTo(gpaTarget, animationSpec = tween(durationMillis = 800))
+    }
+    val curriculumTarget = (summary.progressPercent / 100.0).toFloat().coerceIn(0f, 1f)
+    val curriculumProgress = remember { Animatable(0f) }
+    LaunchedEffect(curriculumTarget) {
+        curriculumProgress.animateTo(curriculumTarget, animationSpec = tween(durationMillis = 750))
+    }
+    val animatedGpaFraction = gpaProgress.value
+    val animatedCurriculumFraction = curriculumProgress.value
 
     LazyColumn(
         modifier = Modifier
@@ -172,9 +176,9 @@ fun DashboardScreen(
                                 center = Offset(size.width * 0.15f, size.height * 0.25f)
                             )
                         }
-                        .padding(18.dp)
+                        .padding(16.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         // Top Profile Identity + Switcher Pill
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -190,7 +194,7 @@ fun DashboardScreen(
                                     color = heroPillBg,
                                     border = BorderStroke(1.dp, heroPillBorder),
                                     shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.size(42.dp)
+                                    modifier = Modifier.size(38.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
@@ -284,10 +288,12 @@ fun DashboardScreen(
 
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.size(80.dp)
+                                modifier = Modifier.size(72.dp)
                             ) {
                                 val trackColor = if (isDark) Color(0x2EFFFFFF) else Color(0x33FFFFFF)
                                 val arcColor = if (isDark) MaterialTheme.colorScheme.primary else Color.White
+                                val secondaryArcColor = MaterialTheme.colorScheme.secondary
+                                val tertiaryArcColor = MaterialTheme.colorScheme.tertiary
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     val strokeW = 7.dp.toPx()
                                     val pad = strokeW / 2f
@@ -302,7 +308,14 @@ fun DashboardScreen(
                                         style = Stroke(width = strokeW, cap = StrokeCap.Round)
                                     )
                                     drawArc(
-                                        color = arcColor,
+                                        brush = Brush.sweepGradient(
+                                            listOf(
+                                                arcColor,
+                                                secondaryArcColor,
+                                                tertiaryArcColor,
+                                                arcColor
+                                            )
+                                        ),
                                         startAngle = -90f,
                                         sweepAngle = 360f * animatedGpaFraction,
                                         useCenter = false,
@@ -337,7 +350,7 @@ fun DashboardScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 HeroStatStripCell(
@@ -564,20 +577,23 @@ fun DashboardScreen(
                                     }
                                 }
 
-                                val examRingProgress by animateFloatAsState(
-                                    targetValue = daysRemaining?.let {
-                                        WidgetVisualRenderer.calculateThirtyDayRingFraction(it)
-                                    } ?: 0.2f,
-                                    animationSpec = tween(durationMillis = 700),
-                                    label = "exam_ring_progress"
-                                )
+                                val examRingTarget = daysRemaining?.let {
+                                    WidgetVisualRenderer.calculateThirtyDayRingFraction(it)
+                                } ?: 0.2f
+                                val examRingProgress = remember { Animatable(0f) }
+                                LaunchedEffect(examRingTarget) {
+                                    examRingProgress.animateTo(
+                                        examRingTarget,
+                                        animationSpec = tween(durationMillis = 700)
+                                    )
+                                }
                                 Box(
                                     contentAlignment = Alignment.Center,
-                                    modifier = Modifier.size(80.dp)
+                                    modifier = Modifier.size(88.dp)
                                 ) {
                                     val ringTrack = spotlightAccent.copy(alpha = 0.22f)
                                     Canvas(modifier = Modifier.fillMaxSize()) {
-                                        val strokeW = 5.5.dp.toPx()
+                                        val strokeW = 6.dp.toPx()
                                         val pad = strokeW / 2f
                                         val arcSz = Size(size.width - strokeW, size.height - strokeW)
                                         drawArc(
@@ -594,7 +610,7 @@ fun DashboardScreen(
                                                 listOf(Color(0xFFFB923C), Color(0xFFF43F5E), Color(0xFFC084FC), Color(0xFFFB923C))
                                             ),
                                             startAngle = -90f,
-                                            sweepAngle = 360f * examRingProgress,
+                                            sweepAngle = 360f * examRingProgress.value,
                                             useCenter = false,
                                             topLeft = Offset(pad, pad),
                                             size = arcSz,
@@ -611,7 +627,7 @@ fun DashboardScreen(
                                             style = if (daysRemaining != null && daysRemaining <= 1L) {
                                                 MaterialTheme.typography.titleMedium
                                             } else {
-                                                MaterialTheme.typography.titleLarge
+                                                MaterialTheme.typography.headlineSmall
                                             },
                                             fontWeight = FontWeight.Bold,
                                             color = if (isUrgent) Color(0xFFF43F5E) else spotlightAccent

@@ -150,7 +150,11 @@ object WidgetRefreshScheduler {
             return entryPoint.academicDao().getSchedules(pid).map { it.toDomain() }
         }
         val db = Room.databaseBuilder(context, AcademicDatabase::class.java, "chart_tahsili.db")
-            .addMigrations(AcademicDatabase.MIGRATION_1_2, AcademicDatabase.MIGRATION_2_3)
+            .addMigrations(
+                AcademicDatabase.MIGRATION_1_2,
+                AcademicDatabase.MIGRATION_2_3,
+                AcademicDatabase.MIGRATION_3_4
+            )
             .build()
         return try {
             val settings = SettingsDataStore(context).settingsFlow.first()

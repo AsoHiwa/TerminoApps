@@ -41,6 +41,7 @@ import com.example.domain.planner.SmartSchedulePlan
 import com.example.domain.planner.SmartSessionSpec
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -238,8 +239,14 @@ class MainViewModel @Inject constructor(
 
     fun saveCourse(course: Course) {
         viewModelScope.launch {
-            repository.saveCourse(course)
-            _events.emit(UiEvent.ShowMessage("درس «${course.name}» ذخیره شد"))
+            try {
+                repository.saveCourse(course)
+                _events.emit(UiEvent.ShowMessage("درس «${course.name}» ذخیره شد"))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _events.emit(UiEvent.ShowMessage(error.message ?: "ذخیره درس ناموفق بود", isError = true))
+            }
         }
     }
 
@@ -249,28 +256,46 @@ class MainViewModel @Inject constructor(
                 _events.emit(UiEvent.ShowMessage("نمره باید عددی بین ۰ تا ۲۰ باشد", isError = true))
                 return@launch
             }
-            repository.recordGrade(courseId, grade, newTermNumber, asRetake)
-            _events.emit(
-                UiEvent.ShowMessage(
-                    if (grade == null) "نمره درس پاک شد" else "نمره با موفقیت ثبت شد"
+            try {
+                repository.recordGrade(courseId, grade, newTermNumber, asRetake)
+                _events.emit(
+                    UiEvent.ShowMessage(
+                        if (grade == null) "نمره درس پاک شد" else "نمره با موفقیت ثبت شد"
+                    )
                 )
-            )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _events.emit(UiEvent.ShowMessage(error.message ?: "ثبت نمره ناموفق بود", isError = true))
+            }
         }
     }
 
     fun updateCourseStatus(courseId: Long, status: CourseStatus) {
         viewModelScope.launch {
-            repository.updateCourseStatus(courseId, status)
-            _events.emit(UiEvent.ShowMessage("وضعیت درس به «${status.titleFa}» تغییر یافت"))
+            try {
+                repository.updateCourseStatus(courseId, status)
+                _events.emit(UiEvent.ShowMessage("وضعیت درس به «${status.titleFa}» تغییر یافت"))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _events.emit(UiEvent.ShowMessage(error.message ?: "تغییر وضعیت درس ناموفق بود", isError = true))
+            }
         }
     }
 
     fun moveCourseToTerm(courseId: Long, termNumber: Int) {
         viewModelScope.launch {
-            repository.moveCourseToTerm(courseId, termNumber)
-            val termInfo = uiState.value.terms.firstOrNull { it.termNumber == termNumber }
-            val label = TermCatalog.shortLabel(termInfo, termNumber, uiState.value.settings.usePersianDigits)
-            _events.emit(UiEvent.ShowMessage("درس به $label منتقل شد"))
+            try {
+                repository.moveCourseToTerm(courseId, termNumber)
+                val termInfo = uiState.value.terms.firstOrNull { it.termNumber == termNumber }
+                val label = TermCatalog.shortLabel(termInfo, termNumber, uiState.value.settings.usePersianDigits)
+                _events.emit(UiEvent.ShowMessage("درس به $label منتقل شد"))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _events.emit(UiEvent.ShowMessage(error.message ?: "انتقال درس ناموفق بود", isError = true))
+            }
         }
     }
 
@@ -405,16 +430,22 @@ class MainViewModel @Inject constructor(
             else -> "072" to "۰۷۲ – سنوات اضافه ۲ (کمیسیون)"
         }
         viewModelScope.launch {
-            repository.addTerm(
-                TermInfo(
-                    profileId = pid,
-                    termNumber = termNumber,
-                    code = code,
-                    title = title,
-                    termType = TermType.EXTENDED
+            try {
+                repository.addTerm(
+                    TermInfo(
+                        profileId = pid,
+                        termNumber = termNumber,
+                        code = code,
+                        title = title,
+                        termType = TermType.EXTENDED
+                    )
                 )
-            )
-            _events.emit(UiEvent.ShowMessage("ترم $termNumber (سنوات اضافه) افزوده شد"))
+                _events.emit(UiEvent.ShowMessage("ترم $termNumber (سنوات اضافه) افزوده شد"))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _events.emit(UiEvent.ShowMessage(error.message ?: "افزودن ترم ناموفق بود", isError = true))
+            }
         }
     }
 
@@ -1149,21 +1180,27 @@ class MainViewModel @Inject constructor(
         val plan = planner.pendingSavePlan ?: return
         val profileId = uiState.value.activeProfile.id
         viewModelScope.launch {
-            val count = repository.applySmartCoursePlan(
-                profileId = profileId,
-                offerings = plan.offerings,
-                targetTermNumber = planner.targetTermNumber,
-                replaceActiveTermInProgress = planner.pendingReplaceActiveTerm
-            )
-            _smartPlannerState.value = _smartPlannerState.value.copy(
-                pendingSavePlan = null,
-                pendingDbConflicts = emptyList()
-            )
-            _events.emit(
-                UiEvent.ShowMessage(
-                    "انتخاب واحد هوشمند با موفقیت ثبت شد ($count درس در ترم ${planner.targetTermNumber})"
+            try {
+                val count = repository.applySmartCoursePlan(
+                    profileId = profileId,
+                    offerings = plan.offerings,
+                    targetTermNumber = planner.targetTermNumber,
+                    replaceActiveTermInProgress = planner.pendingReplaceActiveTerm
                 )
-            )
+                _smartPlannerState.value = _smartPlannerState.value.copy(
+                    pendingSavePlan = null,
+                    pendingDbConflicts = emptyList()
+                )
+                _events.emit(
+                    UiEvent.ShowMessage(
+                        "انتخاب واحد هوشمند با موفقیت ثبت شد ($count درس در ترم ${planner.targetTermNumber})"
+                    )
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _events.emit(UiEvent.ShowMessage(error.message ?: "ثبت انتخاب واحد ناموفق بود", isError = true))
+            }
         }
     }
 

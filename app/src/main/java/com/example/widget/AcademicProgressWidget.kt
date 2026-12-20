@@ -54,6 +54,7 @@ import com.example.R
 import com.example.domain.calendar.DigitFormatter
 import com.example.domain.model.AppFont
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -64,7 +65,7 @@ class RefreshProgressWidgetAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        WidgetUpdater.updateSingleProgressWidget(context, glanceId)
+        WidgetUpdater.enqueueSingleUpdate(context, WidgetProvider.PROGRESS, glanceId)
     }
 }
 
@@ -74,6 +75,18 @@ class AcademicProgressWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(WidgetResponsiveSizes.SUPPORTED)
 
+    override suspend fun onDelete(context: Context, glanceId: GlanceId) {
+        withContext(NonCancellable) {
+            val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+            WidgetStateCoordinator.markDeleting(WidgetProvider.PROGRESS, appWidgetId)
+            try {
+                super.onDelete(context, glanceId)
+            } finally {
+                WidgetStateCoordinator.finishDeleting(WidgetProvider.PROGRESS, appWidgetId)
+            }
+        }
+    }
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val isSystemRtl = WidgetVisualRenderer.isHostRtl(context)
@@ -82,6 +95,10 @@ class AcademicProgressWidget : GlanceAppWidget() {
         }
         val configIntent = Intent(context, AcademicProgressWidgetConfigureActivity::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            putExtra(
+                EXTRA_WIDGET_GENERATION,
+                WidgetStateCoordinator.currentGeneration(context, WidgetProvider.PROGRESS, appWidgetId) ?: -1L
+            )
             data = Uri.parse("termino://widget/progress_config/$appWidgetId")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
@@ -594,7 +611,19 @@ private fun CumulativeGpaChartCard(
         maxWidthDp = 115,
         centered = true
     )
-    val miniChartBmp = WidgetVisualRenderer.renderMiniBarChartBitmap(isDark = isDark)
+    val miniChartBmp = WidgetVisualRenderer.renderMiniBarChartBitmap(
+        currentTermGpa = payload.currentTermGpa,
+        previousTermDelta = payload.previousTermDelta,
+        cumulativeGpa = payload.cumulativeGpa,
+        isDark = isDark,
+        widthPx = 156,
+        heightPx = 72
+    )
+    val gpaProgressRing = WidgetVisualRenderer.renderProgressRingBitmap(
+        fraction = ((payload.cumulativeGpa ?: 0.0) / 20.0).toFloat(),
+        px = 144,
+        isDark = isDark
+    )
 
     Column(
         modifier = modifier
@@ -613,18 +642,57 @@ private fun CumulativeGpaChartCard(
             ),
             maxLines = 1
         )
-        Spacer(modifier = GlanceModifier.height(2.dp))
-        Image(
-            provider = ImageProvider(gpaBmp),
-            contentDescription = gpaText,
-            modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
-        )
         Spacer(modifier = GlanceModifier.height(3.dp))
-        Image(
-            provider = ImageProvider(miniChartBmp),
-            contentDescription = null,
-            modifier = GlanceModifier.width(24.dp).height(16.dp)
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = GlanceModifier.size(if (isExpanded) 46.dp else 40.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    provider = ImageProvider(gpaProgressRing),
+                    contentDescription = "حلقه معدل کل",
+                    modifier = GlanceModifier.fillMaxSize()
+                )
+                Image(
+                    provider = ImageProvider(gpaBmp),
+                    contentDescription = gpaText,
+                    modifier = GlanceModifier.wrapContentWidth().wrapContentHeight()
+                )
+            }
+            Spacer(modifier = GlanceModifier.width(5.dp))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "روند معدل",
+                    style = TextStyle(
+                        color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)),
+                        fontSize = (8.5f * fontScale).coerceIn(7.5f, 10.5f).sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    ),
+                    maxLines = 1
+                )
+                Image(
+                    provider = ImageProvider(miniChartBmp),
+                    contentDescription = "مقایسه معدل ترم قبل، ترم جاری و معدل کل",
+                    modifier = GlanceModifier.width(if (isExpanded) 54.dp else 48.dp).height(23.dp)
+                )
+                Text(
+                    text = "قبل  •  ترم  •  کل",
+                    style = TextStyle(
+                        color = ColorProvider(if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)),
+                        fontSize = (7.5f * fontScale).coerceIn(7f, 9.5f).sp,
+                        textAlign = TextAlign.Center
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
     }
 }
 

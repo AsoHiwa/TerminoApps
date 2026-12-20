@@ -160,8 +160,12 @@ data class ClassSchedule(
     val endMinutes: Int,
     val location: String = "",
     val instructor: String = "",
-    val weekParity: WeekParity = WeekParity.ALL
-)
+    val weekParity: WeekParity = WeekParity.ALL,
+    val specificEpochDay: Long? = null
+) {
+    val isOneOff: Boolean
+        get() = specificEpochDay != null
+}
 
 data class ExamInfo(
     val id: Long = 0,

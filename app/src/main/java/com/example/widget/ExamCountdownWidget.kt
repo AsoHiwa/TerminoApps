@@ -58,10 +58,12 @@ import com.example.domain.calculator.UpcomingExamWidgetItem
 import com.example.domain.calendar.DigitFormatter
 import com.example.domain.model.AppFont
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 private val PARAM_TOTAL_EXAMS = ActionParameters.Key<Int>("param_total_exams")
 private val PARAM_PAGE_STEP = ActionParameters.Key<Int>("param_page_step")
+private val PARAM_WIDGET_GENERATION = ActionParameters.Key<Long>("param_widget_generation")
 
 class RefreshExamWidgetAction : ActionCallback {
     override suspend fun onAction(
@@ -69,7 +71,7 @@ class RefreshExamWidgetAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        WidgetUpdater.updateSingleExamWidget(context, glanceId)
+        WidgetUpdater.enqueueSingleUpdate(context, WidgetProvider.EXAM, glanceId)
     }
 }
 
@@ -84,18 +86,36 @@ class StepExamPageAction : ActionCallback {
     ) {
         val total = (parameters[PARAM_TOTAL_EXAMS] ?: 1).coerceAtLeast(1)
         val step = parameters[PARAM_PAGE_STEP] ?: 0
-        updateAppWidgetState(
-            context = context,
-            definition = PreferencesGlanceStateDefinition,
-            glanceId = glanceId
-        ) { prefs ->
-            prefs.toMutablePreferences().apply {
-                val current = this[WidgetAppearancePrefs.KEY_EXAM_PAGE_INDEX] ?: 0
-                val next = (((current + step) % total) + total) % total
-                this[WidgetAppearancePrefs.KEY_EXAM_PAGE_INDEX] = next
+        val expectedGeneration = parameters[PARAM_WIDGET_GENERATION]?.takeIf { it >= 0L }
+        val updatedGeneration = WidgetStateCoordinator.withWidgetState(
+            context,
+            WidgetProvider.EXAM,
+            glanceId,
+            expectedGeneration
+        ) { activeGlanceId, generation ->
+            updateAppWidgetState(
+                context = context,
+                definition = PreferencesGlanceStateDefinition,
+                glanceId = activeGlanceId
+            ) { prefs ->
+                prefs.toMutablePreferences().apply {
+                    val current = this[WidgetAppearancePrefs.KEY_EXAM_PAGE_INDEX] ?: 0
+                    val next = (((current + step) % total) + total) % total
+                    this[WidgetAppearancePrefs.KEY_EXAM_PAGE_INDEX] = next
+                    this[WidgetAppearancePrefs.KEY_STATE_REVISION] =
+                        (this[WidgetAppearancePrefs.KEY_STATE_REVISION] ?: 0L) + 1L
+                }
             }
+            generation
         }
-        WidgetUpdater.updateSingleExamWidget(context, glanceId)
+        if (updatedGeneration != null) {
+            WidgetUpdater.enqueueSingleUpdate(
+                context,
+                WidgetProvider.EXAM,
+                glanceId,
+                updatedGeneration
+            )
+        }
     }
 }
 
@@ -119,6 +139,18 @@ class ExamCountdownWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(WidgetResponsiveSizes.SUPPORTED)
 
+    override suspend fun onDelete(context: Context, glanceId: GlanceId) {
+        withContext(NonCancellable) {
+            val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+            WidgetStateCoordinator.markDeleting(WidgetProvider.EXAM, appWidgetId)
+            try {
+                super.onDelete(context, glanceId)
+            } finally {
+                WidgetStateCoordinator.finishDeleting(WidgetProvider.EXAM, appWidgetId)
+            }
+        }
+    }
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val isSystemRtl = WidgetVisualRenderer.isHostRtl(context)
@@ -127,6 +159,10 @@ class ExamCountdownWidget : GlanceAppWidget() {
         }
         val configIntent = Intent(context, ExamWidgetConfigureActivity::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            putExtra(
+                EXTRA_WIDGET_GENERATION,
+                WidgetStateCoordinator.currentGeneration(context, WidgetProvider.EXAM, appWidgetId) ?: -1L
+            )
             data = Uri.parse("termino://widget/exam_config/$appWidgetId")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
@@ -333,8 +369,8 @@ private fun SingleExamAuroraHeroLayout(
     configIntent: Intent
 ) {
     val fontScale = appearance.fontScale
-    val heroArtSize = if (isExpanded) 114.dp else 78.dp
-    val heroColWidth = if (isExpanded) 118.dp else 82.dp
+    val heroArtSize = if (isExpanded) 122.dp else 92.dp
+    val heroColWidth = if (isExpanded) 126.dp else 96.dp
 
     val heroArtwork: @Composable (GlanceModifier) -> Unit = { mod ->
         Box(
@@ -409,7 +445,7 @@ private fun SingleExamAuroraRightZone(
     configIntent: Intent,
     modifier: GlanceModifier = GlanceModifier
 ) {
-    val ringSize = if (isExpanded) 90.dp else 72.dp
+    val ringSize = if (isExpanded) 96.dp else 82.dp
     val ringInnerPad = if (isExpanded) 13.dp else 10.dp
     val ringBitmap = WidgetVisualRenderer.renderExamRingGlowBitmap(
         daysRemaining = item.daysRemaining,
@@ -434,9 +470,9 @@ private fun SingleExamAuroraRightZone(
     }
     val headlineColor = if (isDark) Color.White else Color(0xFF3B0764)
     val mainSp = if (item.daysRemaining <= 1L) {
-        ((if (isExpanded) 14.5f else 12f) * fontScale).coerceIn(10.5f, 18f)
+        ((if (isExpanded) 18f else 16f) * fontScale).coerceIn(13f, 22f)
     } else {
-        ((if (isExpanded) 27f else 21.5f) * fontScale).coerceIn(18f, 32f)
+        ((if (isExpanded) 34f else 30f) * fontScale).coerceIn(24f, 40f)
     }
 
     val ringNumBmp = WidgetVisualRenderer.renderFontTextBitmap(
@@ -446,7 +482,7 @@ private fun SingleExamAuroraRightZone(
         textSizeSp = mainSp,
         colorArgb = ringNumColor.toArgb(),
         isBold = true,
-        maxWidthDp = if (isExpanded) 60 else 48,
+        maxWidthDp = if (isExpanded) 76 else 68,
         centered = true
     )
     val headlineBmp = WidgetVisualRenderer.renderFontTextBitmap(
@@ -700,7 +736,11 @@ private fun SingleExamAuroraRightZone(
                                     actionRunCallback<StepExamPageAction>(
                                         actionParametersOf(
                                             PARAM_TOTAL_EXAMS to totalExams,
-                                            PARAM_PAGE_STEP to 1
+                                            PARAM_PAGE_STEP to 1,
+                                            PARAM_WIDGET_GENERATION to configIntent.getLongExtra(
+                                                EXTRA_WIDGET_GENERATION,
+                                                -1L
+                                            )
                                         )
                                     )
                                 ),
@@ -872,7 +912,14 @@ private fun Strip4x1ExamLayout(
                         .background(ImageProvider(circleBtnBg))
                         .clickable(
                             actionRunCallback<StepExamPageAction>(
-                                actionParametersOf(PARAM_TOTAL_EXAMS to totalExams, PARAM_PAGE_STEP to 1)
+                                actionParametersOf(
+                                    PARAM_TOTAL_EXAMS to totalExams,
+                                    PARAM_PAGE_STEP to 1,
+                                    PARAM_WIDGET_GENERATION to configIntent.getLongExtra(
+                                        EXTRA_WIDGET_GENERATION,
+                                        -1L
+                                    )
+                                )
                             )
                         ),
                     contentAlignment = Alignment.Center
@@ -1041,7 +1088,14 @@ private fun CompactSingleExamLayout(
                         .background(ImageProvider(circleBtnBg))
                         .clickable(
                             actionRunCallback<StepExamPageAction>(
-                                actionParametersOf(PARAM_TOTAL_EXAMS to totalExams, PARAM_PAGE_STEP to 1)
+                                actionParametersOf(
+                                    PARAM_TOTAL_EXAMS to totalExams,
+                                    PARAM_PAGE_STEP to 1,
+                                    PARAM_WIDGET_GENERATION to configIntent.getLongExtra(
+                                        EXTRA_WIDGET_GENERATION,
+                                        -1L
+                                    )
+                                )
                             )
                         ),
                     contentAlignment = Alignment.Center
@@ -1184,7 +1238,14 @@ private fun MultiExamAuroraLayout(
                                 .background(ImageProvider(circleBtnBg))
                                 .clickable(
                                     actionRunCallback<StepExamPageAction>(
-                                        actionParametersOf(PARAM_TOTAL_EXAMS to totalExams, PARAM_PAGE_STEP to -1)
+                                        actionParametersOf(
+                                            PARAM_TOTAL_EXAMS to totalExams,
+                                            PARAM_PAGE_STEP to -1,
+                                            PARAM_WIDGET_GENERATION to configIntent.getLongExtra(
+                                                EXTRA_WIDGET_GENERATION,
+                                                -1L
+                                            )
+                                        )
                                     )
                                 ),
                             contentAlignment = Alignment.Center
@@ -1208,7 +1269,14 @@ private fun MultiExamAuroraLayout(
                                 .background(ImageProvider(circleBtnBg))
                                 .clickable(
                                     actionRunCallback<StepExamPageAction>(
-                                        actionParametersOf(PARAM_TOTAL_EXAMS to totalExams, PARAM_PAGE_STEP to 1)
+                                        actionParametersOf(
+                                            PARAM_TOTAL_EXAMS to totalExams,
+                                            PARAM_PAGE_STEP to 1,
+                                            PARAM_WIDGET_GENERATION to configIntent.getLongExtra(
+                                                EXTRA_WIDGET_GENERATION,
+                                                -1L
+                                            )
+                                        )
                                     )
                                 ),
                             contentAlignment = Alignment.Center
@@ -1559,11 +1627,11 @@ private fun EmptyExamAuroraState(
                 textBlock(GlanceModifier.defaultWeight())
                 if (!isCompact) {
                     Spacer(modifier = GlanceModifier.width(8.dp))
-                    Image(provider = ImageProvider(R.drawable.img_widget_exam_hero_3d), contentDescription = null, modifier = GlanceModifier.size(64.dp))
+                    Image(provider = ImageProvider(R.drawable.img_widget_exam_hero_3d), contentDescription = null, modifier = GlanceModifier.size(76.dp))
                 }
             } else {
                 if (!isCompact) {
-                    Image(provider = ImageProvider(R.drawable.img_widget_exam_hero_3d), contentDescription = null, modifier = GlanceModifier.size(64.dp))
+                    Image(provider = ImageProvider(R.drawable.img_widget_exam_hero_3d), contentDescription = null, modifier = GlanceModifier.size(76.dp))
                     Spacer(modifier = GlanceModifier.width(8.dp))
                 }
                 textBlock(GlanceModifier.defaultWeight())

@@ -140,7 +140,15 @@ class BackupExportManager @Inject constructor(
                             BackupAttempt(it.termNumber, it.attemptNumber, it.grade, it.status.name, it.recordedAtMillis)
                         },
                         schedules = schedules[c.id].orEmpty().map {
-                            BackupSchedule(it.dayOfWeek, it.startMinutes, it.endMinutes, it.location, it.instructor, it.weekParity.name)
+                            BackupSchedule(
+                                it.dayOfWeek,
+                                it.startMinutes,
+                                it.endMinutes,
+                                it.location,
+                                it.instructor,
+                                it.weekParity.name,
+                                it.specificEpochDay
+                            )
                         },
                         exams = exams[c.id].orEmpty().map {
                             BackupExam(it.jalaliYear, it.jalaliMonth, it.jalaliDay, it.gregorianEpochDay, it.timeMinutes, it.seatNumber, it.location, it.notes)
@@ -408,6 +416,17 @@ class BackupExportManager @Inject constructor(
         rows: List<ParsedExcelCourseRow>,
         updateExistingDuplicates: Boolean
     ): Result<Pair<Int, Int>> = runCatching {
+        val selectedTermNumbers = rows
+            .filter { it.isSelected && it.isValidForImport }
+            .map { it.termNumber }
+            .toSet()
+        val existingTermNumbers = dao.getTerms(profileId).map { it.termNumber }.toSet()
+        for (termNumber in 5..6) {
+            if (termNumber in selectedTermNumbers && termNumber !in existingTermNumbers) {
+                dao.requireCanAddExtendedTerm(profileId, termNumber)
+            }
+        }
+
         val existing = dao.getCourses(profileId).map { it.toDomain() }
         val existingByCode = existing
             .filter { it.courseCode.isNotBlank() }

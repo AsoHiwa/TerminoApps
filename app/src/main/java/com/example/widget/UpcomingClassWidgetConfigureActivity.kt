@@ -58,12 +58,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.datastore.preferences.core.Preferences
-import androidx.glance.GlanceId
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.state.getAppWidgetState
-import androidx.glance.appwidget.state.updateAppWidgetState
-import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.example.R
 import com.example.data.local.preferences.SettingsDataStore
 import com.example.domain.calculator.ClassDisplayMode
@@ -79,6 +73,7 @@ import kotlinx.coroutines.CancellationException
 class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
 
     private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var widgetGeneration: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,6 +83,7 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        widgetGeneration = intent.getLongExtra(EXTRA_WIDGET_GENERATION, -1L).takeIf { it >= 0L }
 
         setResult(RESULT_CANCELED)
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -116,18 +112,17 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
             var isSaving by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
 
-            LaunchedEffect(appWidgetId) {
+            LaunchedEffect(appWidgetId, widgetGeneration) {
                 try {
                     val settings = SettingsDataStore(applicationContext).settingsFlow.first()
                     selectedFont = settings.selectedFont
                     appThemeMode = settings.themeMode
-                    val manager = GlanceAppWidgetManager(this@UpcomingClassWidgetConfigureActivity)
-                    val glanceId = manager.getGlanceIdBy(appWidgetId)
-                    val prefs = getAppWidgetState<Preferences>(
+                    val prefs = readWidgetPreferences(
                         this@UpcomingClassWidgetConfigureActivity,
-                        PreferencesGlanceStateDefinition,
-                        glanceId
-                    )
+                        WidgetProvider.CLASS,
+                        appWidgetId,
+                        widgetGeneration
+                    ) ?: throw IllegalStateException("Class widget is no longer bound")
                     displayCount = (prefs[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_COUNT]
                         ?: WidgetAppearancePrefs.DEFAULT_CLASS_DISPLAY_COUNT).coerceIn(1, 3)
                     displayMode = ClassDisplayMode.fromCode(prefs[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_MODE])
@@ -217,46 +212,37 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
         showLocation: Boolean,
         onSaveFailed: () -> Unit
     ) {
-        var savedGlanceId: GlanceId? = null
-        var previousPreferences: Preferences? = null
+        var snapshot: WidgetConfigurationSnapshot? = null
         try {
             check(appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) { "Missing AppWidget ID" }
-            val manager = GlanceAppWidgetManager(this)
-            val glanceId = manager.getGlanceIdBy(appWidgetId)
-            savedGlanceId = glanceId
-            previousPreferences = getAppWidgetState<Preferences>(
+            val savedSnapshot = persistWidgetConfiguration(
                 this,
-                PreferencesGlanceStateDefinition,
-                glanceId
-            )
-            updateAppWidgetState(
-                context = this,
-                definition = PreferencesGlanceStateDefinition,
-                glanceId = glanceId
+                WidgetProvider.CLASS,
+                appWidgetId,
+                expectedGeneration = widgetGeneration
             ) { prefs ->
-                prefs.toMutablePreferences().apply {
-                    this[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_COUNT] = count.coerceIn(1, 3)
-                    this[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_MODE] = displayMode.code
-                    this[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
-                    this[WidgetAppearancePrefs.KEY_FONT_SCALE] = fontScale.coerceIn(
-                        WidgetAppearancePrefs.MIN_FONT_SCALE,
-                        WidgetAppearancePrefs.MAX_FONT_SCALE
-                    )
-                    this[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
-                        WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
-                        WidgetAppearancePrefs.MAX_OPACITY_PERCENT
-                    )
-                    this[WidgetAppearancePrefs.KEY_THEME_MODE] = themeMode.code
-                    this[WidgetAppearancePrefs.KEY_CLASS_SHOW_INSTRUCTOR] = showInstructor
-                    this[WidgetAppearancePrefs.KEY_CLASS_SHOW_LOCATION] = showLocation
-                }
-            }
-            WidgetUpdater.updateSingleClassWidget(this, glanceId)
+                prefs[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_COUNT] = count.coerceIn(1, 3)
+                prefs[WidgetAppearancePrefs.KEY_CLASS_DISPLAY_MODE] = displayMode.code
+                prefs[WidgetAppearancePrefs.KEY_FONT_SIZE_LEVEL] = fontSizeLevel.code
+                prefs[WidgetAppearancePrefs.KEY_FONT_SCALE] = fontScale.coerceIn(
+                    WidgetAppearancePrefs.MIN_FONT_SCALE,
+                    WidgetAppearancePrefs.MAX_FONT_SCALE
+                )
+                prefs[WidgetAppearancePrefs.KEY_BG_OPACITY_PERCENT] = opacityPercent.coerceIn(
+                    WidgetAppearancePrefs.MIN_OPACITY_PERCENT,
+                    WidgetAppearancePrefs.MAX_OPACITY_PERCENT
+                )
+                prefs[WidgetAppearancePrefs.KEY_THEME_MODE] = themeMode.code
+                prefs[WidgetAppearancePrefs.KEY_CLASS_SHOW_INSTRUCTOR] = showInstructor
+                prefs[WidgetAppearancePrefs.KEY_CLASS_SHOW_LOCATION] = showLocation
+            } ?: throw IllegalStateException("Class widget is no longer bound")
+            snapshot = savedSnapshot
+            WidgetUpdater.updateSingleClassWidget(this, savedSnapshot.glanceId, savedSnapshot.generation)
         } catch (error: CancellationException) {
-            rollbackAfterFailure(savedGlanceId, previousPreferences, error)
+            rollbackAfterFailure(snapshot, error)
             throw error
         } catch (error: Exception) {
-            if (!isWidgetIdStillBound(this, appWidgetId)) {
+            if (!isWidgetIdStillBound(this, appWidgetId, WidgetProvider.CLASS)) {
                 reportWidgetConfigurationFailure(
                     this,
                     "ClassWidgetConfig",
@@ -267,7 +253,7 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
                 finish()
                 return
             }
-            rollbackAfterFailure(savedGlanceId, previousPreferences, error)
+            rollbackAfterFailure(snapshot, error)
             reportWidgetConfigurationFailure(
                 this,
                 "ClassWidgetConfig",
@@ -286,14 +272,18 @@ class UpcomingClassWidgetConfigureActivity : ComponentActivity() {
     }
 
     private suspend fun rollbackAfterFailure(
-        glanceId: GlanceId?,
-        previousPreferences: Preferences?,
+        snapshot: WidgetConfigurationSnapshot?,
         error: Exception
     ) {
-        if (glanceId == null || previousPreferences == null) return
+        if (snapshot == null) return
         try {
-            rollbackWidgetConfiguration(this, glanceId, previousPreferences) {
-                WidgetUpdater.updateSingleClassWidget(this, glanceId)
+            rollbackWidgetConfiguration(
+                this,
+                WidgetProvider.CLASS,
+                appWidgetId,
+                snapshot
+            ) {
+                WidgetUpdater.updateSingleClassWidget(this, snapshot.glanceId, snapshot.generation)
             }
         } catch (rollbackError: Exception) {
             error.addSuppressed(rollbackError)
